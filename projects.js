@@ -39,19 +39,20 @@ const FEATURED_SYSTEMS = [
   },
   {
     id: "03",
-    year: "2025",
-    category: "robotics",
-    domain: "Science Fair 2025 · Holonomic Robotics",
-    title: "Science Fair 2025: Holonomic X-Drive Robot",
+    year: "2026",
+    category: "algorithms",
+    wip: true,
+    domain: "Optimal Control · CasADi & IPOPT [WIP]",
+    title: "Karting Track Line Solver",
     summary:
-      "Built a full-scale omnidirectional VEX V5 robot capable of instantaneous 360-degree strafing and zero-radius turning on the workshop floor. Paired the agile chassis with an active rubber-band intake and high-speed dual-flywheel launcher.",
-    stack: ["VEX V5", "Holonomic X-Drive", "Intake & Flywheel", "Python", "CAD / DXF"],
+      "Built a minimum-lap-time trajectory optimizer for TeamSport Docklands that computes the fastest 3D racing line across ground and mezzanine decks. Models warm and cold tyre grip regimes with live speed, lateral G, and elevation telemetry.",
+    stack: ["Python", "CasADi", "IPOPT", "NumPy", "Node.js"],
     media: {
       type: "video",
-      src: "assets/x-drive-robot.webm",
-      alt: "Workshop bench test of the Science Fair 2025 VEX V5 holonomic X-Drive robot showing spinning flywheels and omnidirectional chassis motion"
+      src: "assets/karting-line-solver.webm",
+      alt: "Live interactive 3D simulation of the CasADi 3.8.2 and IPOPT minimum-lap-time racing line solver tracing TeamSport Docklands circuit"
     },
-    repoUrl: "https://github.com/HMAmmaar/Science-Fair-2025"
+    repoUrl: "https://github.com/HMAmmaar/karting-track-line-solver"
   },
   {
     id: "04",
@@ -71,6 +72,22 @@ const FEATURED_SYSTEMS = [
   },
   {
     id: "05",
+    year: "2025",
+    category: "robotics",
+    domain: "Science Fair 2025 · Holonomic Robotics",
+    title: "Science Fair 2025: Holonomic X-Drive Robot",
+    summary:
+      "Built a full-scale omnidirectional VEX V5 robot capable of instantaneous 360-degree strafing and zero-radius turning on the workshop floor. Paired the agile chassis with an active rubber-band intake and high-speed dual-flywheel launcher.",
+    stack: ["VEX V5", "Holonomic X-Drive", "Intake & Flywheel", "Python", "CAD / DXF"],
+    media: {
+      type: "video",
+      src: "assets/x-drive-robot.webm",
+      alt: "Workshop bench test of the Science Fair 2025 VEX V5 holonomic X-Drive robot showing spinning flywheels and omnidirectional chassis motion"
+    },
+    repoUrl: "https://github.com/HMAmmaar/Science-Fair-2025"
+  },
+  {
+    id: "06",
     year: "2026",
     category: "hardware",
     domain: "Mechanical CAD · Onshape Assembly",
@@ -86,7 +103,7 @@ const FEATURED_SYSTEMS = [
     repoUrl: "https://github.com/HMAmmaar/CAD-projects"
   },
   {
-    id: "06",
+    id: "07",
     year: "2026",
     category: "algorithms",
     domain: "Motorsport Simulation · Python & Pygame",
@@ -100,23 +117,6 @@ const FEATURED_SYSTEMS = [
       alt: "Live gameplay video of the Python F1 Car Simulator showing F1 cars racing around the circuit with live gap timer and minimap"
     },
     repoUrl: "https://github.com/HMAmmaar/Python-F1-Car-Simulator-"
-  },
-  {
-    id: "07",
-    year: "2026",
-    category: "algorithms",
-    wip: true,
-    domain: "Optimal Control · CasADi & IPOPT [WIP]",
-    title: "Karting Track Line Solver",
-    summary:
-      "Built a minimum-lap-time trajectory optimizer for TeamSport Docklands that computes the fastest 3D racing line across ground and mezzanine decks. Models warm and cold tyre grip regimes with live speed, lateral G, and elevation telemetry.",
-    stack: ["Python", "CasADi", "IPOPT", "NumPy", "Node.js"],
-    media: {
-      type: "video",
-      src: "assets/karting-line-solver.webm",
-      alt: "Dark-obsidian animated telemetry video of the CasADi 3.8.2 and IPOPT minimum-lap-time racing line solver tracing TeamSport Docklands 3D circuit"
-    },
-    repoUrl: "https://github.com/HMAmmaar/karting-track-line-solver"
   }
 ];
 
