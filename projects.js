@@ -101,6 +101,23 @@ const FEATURED_SYSTEMS = [
       alt: "Live gameplay video of the Python F1 Car Simulator showing F1 cars racing around the circuit with live gap timer and minimap"
     },
     repoUrl: "https://github.com/HMAmmaar/Python-F1-Car-Simulator-"
+  },
+  {
+    id: "07",
+    year: "2026",
+    category: "algorithms",
+    wip: true,
+    domain: "Optimal Control · CasADi & IPOPT [WIP]",
+    title: "Karting Track Line Solver",
+    summary:
+      "Satellite-calibrated 3D geometry and CasADi 3.8.2 / IPOPT minimum-lap-time Nonlinear Optimal Control solver for TeamSport Docklands (N = 416 nodes, 3.5 m mezzanine ramps, 42.18 s warm and 45.27 s cold lap regimes) with live speed, lateral G, and elevation telemetry.",
+    stack: ["Python", "CasADi", "IPOPT", "NumPy", "Node.js"],
+    media: {
+      type: "video",
+      src: "assets/karting-line-solver.webm",
+      alt: "Dark-obsidian animated telemetry video of the CasADi 3.8.2 and IPOPT minimum-lap-time racing line solver tracing TeamSport Docklands 3D circuit"
+    },
+    repoUrl: "https://github.com/HMAmmaar/karting-track-line-solver"
   }
 ];
 
