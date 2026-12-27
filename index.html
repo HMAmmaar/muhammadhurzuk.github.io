@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Muhammad Hurzuk | Robotics &amp; AI Engineering Portfolio</title>
+  <meta name="description" content="Engineering portfolio of Muhammad Hurzuk (MEng Robotics & AI, UCL): mechanical burrowing robotics, MuJoCo granular physics, autonomous legged fleets, C11 pathfinding, and CAD.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2307080A'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23E8A85A'/%3E%3C/svg%3E">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+
+  <!-- Lenis + GSAP + ScrollTrigger via jsDelivr CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js" defer></script>
+  <script src="projects.js" defer></script>
+  <script src="motion.js" defer></script>
+</head>
+<body id="top">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <!-- Subtle Fixed SVG Film Grain Overlay -->
+  <div class="film-grain" aria-hidden="true"></div>
+
+  <!-- Floating Minimalist Top Navigation -->
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="nav-brand" href="#top" aria-label="Muhammad Hurzuk, Home">
+        MUHAMMAD HURZUK <span>/ 2026</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a class="nav-link" href="#flagship">Flagship</a>
+        <a class="nav-link" href="#systems">Systems</a>
+        <a class="nav-link" href="#timeline">Timeline</a>
+        <a class="nav-link" href="#archive">Archive</a>
+        <a class="nav-link" href="#contact">Contact</a>
+      </nav>
+
+      <a class="nav-right" href="https://github.com/HMAmmaar" target="_blank" rel="noopener noreferrer">
+        GitHub <span class="arrow-shift" aria-hidden="true">↗</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <!-- ====================================================================
+         (00) HERO: 100VH MASKED HEADLINE REVEAL + ZOOM ON SCROLL
+         ==================================================================== -->
+    <section class="hero" aria-labelledby="hero-heading">
+      <div class="hero-backdrop" aria-hidden="true"></div>
+
+      <div class="container hero-content">
+        <div class="hero-primary">
+          <div class="hero-kicker">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>UCL MEng Robotics &amp; AI · London, UK</span>
+          </div>
+
+          <h1 id="hero-heading" class="hero-title">
+            <span class="hero-line-mask"><span class="hero-line">Muhammad</span></span>
+            <span class="hero-line-mask"><span class="hero-line"><em>Hurzuk.</em></span></span>
+          </h1>
+
+          <p class="hero-lead">
+            Mechanical systems, granular physics, and embodied AI. First-year MEng Robotics &amp; Artificial Intelligence engineer at University College London. I design articulated mechanisms in Fusion 360, build physically validated MuJoCo 4.0 simulations, and integrate vision-language models into autonomous robot control loops.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-magnetic" href="#flagship">
+              Inspect Systems <span class="arrow-shift" aria-hidden="true">→</span>
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/HMAmmaar" target="_blank" rel="noopener noreferrer">
+              github.com/HMAmmaar <span class="arrow-shift" aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+
+        <aside class="hero-dossier" aria-label="Engineer specification summary">
+          <div class="hero-dossier-head">
+            <span>Dossier</span>
+            <span>REF. MH-2026</span>
+          </div>
+          <dl class="hero-spec-list">
+            <div class="hero-spec-row">
+              <dt>Degree</dt>
+              <dd>MEng Robotics &amp; AI, UCL</dd>
+            </div>
+            <div class="hero-spec-row">
+              <dt>Cohort</dt>
+              <dd>2026 – 2030 · London</dd>
+            </div>
+            <div class="hero-spec-row">
+              <dt>Focus</dt>
+              <dd>Terramechanics · MuJoCo · Fleets</dd>
+            </div>
+            <div class="hero-spec-row">
+              <dt>Status</dt>
+              <dd class="is-accent">Active · Building v6.1 Burrower</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+
+      <div class="container hero-bottom-bar">
+        <span class="pill-badge">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>(00) OVERVIEW</span>
+        </span>
+        <span class="hero-scroll-cue">Scroll to explore ↓</span>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         (01) FLAGSHIP SHOWCASE: EXPANDING IMAGE ON SCROLL
+         ==================================================================== -->
+    <section id="flagship" class="flagship-section" aria-labelledby="flagship-heading">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-header-left">
+            <span class="pill-badge">(01) FLAGSHIP HARDWARE</span>
+            <h2 id="flagship-heading" class="serif-heading section-title">
+              Mechanical Burrowing Robot <em>v6.1</em>
+            </h2>
+          </div>
+          <p class="section-intro">
+            Purely mechanical, hand-cranked granular burrowing robot built for UCL COMP0205 (Mechatronics and Making, Group 17) and co-designed with the 3D RFT simulator.
+          </p>
+        </div>
+
+        <!-- Badge sits strictly OUTSIDE the image frame so it never overlaps -->
+        <div class="flagship-meta-bar">
+          <span class="pill-badge pill-badge--amber">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>[DOCUMENTATION / POST COMING SOON]</span>
+          </span>
+          <span class="flagship-caption-mono">FIG 01.A · v6.1 LAB KINEMATICS &amp; SAND-BOX TEST · 174 × 80 × 42.8 MM</span>
+        </div>
+
+        <div class="flagship-expand-stage">
+          <div class="flagship-expand-frame">
+            <video
+              class="flagship-expand-img"
+              src="assets/burrower-v6-1-working.webm"
+              poster="assets/burrower-v6-1-cad.png"
+              autoplay
+              muted
+              loop
+              playsinline
+              preload="metadata"
+              aria-label="Physical lab and granular sand-box test of the v6.1 Mechanical Burrowing Robot cranking its Hoeken four-bar linkages and folding paddles"
+            ></video>
+          </div>
+        </div>
+
+        <div class="flagship-details-grid">
+          <div>
+            <h3 class="serif-heading flagship-title">
+              CAD, Fabrication &amp; 3D Resistive Force Theory
+            </h3>
+            <p class="flagship-summary">
+              Driven by a single hand-crank input through a custom 3-gear (<code>3 × 13T</code>, <code>m = 2.0 mm</code>, <code>1:1:1</code>) counter-rotating spur drivetrain and two vertically stacked, mirrored Hoeken's four-bar linkages (<code>a = 9 mm</code>, <code>L = 18 mm</code>) with passive folding paddles, flush eccentric steering coin-dials, a laser-cut 3 mm acrylic viewing window, and 25 3D-printable STL parts, validated against <code>granular_mujoco</code> terramechanics benchmarks.
+            </p>
+            <div class="spec-pills">
+              <span class="spec-pill">Fusion 360 v6.1</span>
+              <span class="spec-pill">25 STL Parts</span>
+              <span class="spec-pill">3×13T Spur Gears</span>
+              <span class="spec-pill">Hoeken 4-Bar</span>
+              <span class="spec-pill">Laser-Cut DXF</span>
+              <span class="spec-pill">MuJoCo 3D RFT</span>
+            </div>
+          </div>
+
+          <aside class="flagship-metrics-panel" aria-label="Burrowing robot key metrics">
+            <div class="flagship-metric-list">
+              <div class="flagship-metric-item">
+                <span class="metric-label">Hull Envelope</span>
+                <span class="metric-value">174 × 80 × 42.8 mm</span>
+              </div>
+              <div class="flagship-metric-item">
+                <span class="metric-label">Fabrication Package</span>
+                <span class="metric-value">25 STLs · ~0.5 kg</span>
+              </div>
+              <div class="flagship-metric-item">
+                <span class="metric-label">RFT Sim Speed</span>
+                <span class="metric-value">+24.23 mm/s (6.6×)</span>
+              </div>
+            </div>
+            <div class="flagship-links">
+              <a class="btn btn-primary btn-magnetic" href="https://github.com/HMAmmaar/burrowing-robot-cad" target="_blank" rel="noopener noreferrer">
+                CAD Repo (v6.1) <span class="arrow-shift" aria-hidden="true">→</span>
+              </a>
+              <a class="btn btn-secondary" href="https://a360.co/4acrTyc" target="_blank" rel="noopener noreferrer">
+                3D CAD Viewer <span class="arrow-shift" aria-hidden="true">↗</span>
+              </a>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         (01) FEATURED SYSTEMS: PINNED HORIZONTAL SCROLL GALLERY + VELOCITY SKEW
+         ==================================================================== -->
+    <section id="systems" class="systems-section" aria-labelledby="systems-heading">
+      <div class="systems-pin-wrap">
+        <div class="container">
+          <div class="systems-header-bar">
+            <div class="section-header-left">
+              <span class="pill-badge">(01) SYSTEMS</span>
+              <h2 id="systems-heading" class="serif-heading section-title">
+                Selected Simulation, Robotics &amp; <em>Software</em>
+              </h2>
+            </div>
+            <span class="hero-scroll-cue">6 Verified Systems · Scroll to traverse →</span>
+          </div>
+        </div>
+
+        <div class="container systems-track-viewport">
+          <div class="systems-track">
+            <!-- System 01: Spot Fleet -->
+            <article class="system-card">
+              <div class="system-card-top">
+                <span class="system-card-index">01 / 2026</span>
+                <span>MUJOCO 4.0 · LIVE SIM VIDEO</span>
+              </div>
+              <div class="system-media-frame">
+                <video
+                  src="assets/spot-fleet-mujoco.webm"
+                  poster="assets/spot-fleet-mujoco.png"
+                  autoplay
+                  muted
+                  loop
+                  playsinline
+                  preload="metadata"
+                  aria-label="Live MuJoCo 4.0 simulation of a Boston Dynamics Spot robot with custom 5-item back basket and 7-DOF arm trotting across Highams Park 3D terrain"
+                ></video>
+              </div>
+              <div class="system-card-body">
+                <span class="system-card-domain">Autonomous Fleet · MuJoCo 4.0</span>
+                <h3 class="system-card-title">Highams Park Autonomous Spot Fleet (ECO SWARM)</h3>
+                <p class="system-card-desc">
+                  1:1 3D MuJoCo 4.0 digital twin of Highams Park (630 × 1004 m) built from OSM and DEFRA 1 m LiDAR DTM. Runs N ≥ 5 Spot robots under Fog-of-War discovery (±45° / 15 m FOV), Hungarian triage, PaliGemma-3B + Gemma-2 inference, and a FastAPI + ZeroMQ radar HUD.
+                </p>
+                <div class="system-card-metrics">
+                  <div class="system-metric">
+                    <span class="system-metric-k">Terrain</span>
+                    <span class="system-metric-v">630 × 1004 m</span>
+                  </div>
+                  <div class="system-metric">
+                    <span class="system-metric-k">Fleet</span>
+                    <span class="system-metric-v">N ≥ 5 · 15 m</span>
+                  </div>
+                  <div class="system-metric">
+                    <span class="system-metric-k">Stream</span>
+                    <span class="system-metric-v">15 Hz ZMQ</span>
+                  </div>
+                </div>
+                <div class="system-card-footer">
+                  <span class="mono" style="font-size: 0.7rem; color: var(--text-muted);">Python · MuJoCo · Modal · ZMQ</span>
+                  <a class="text-link" href="https://github.com/HMAmmaar/Spot-Litter-Picking-Robot" target="_blank" rel="noopener noreferrer">
+                    GitHub <span class="arrow-shift" aria-hidden="true">↗</span>
+                  </a>
+                </div>
+              </div>
+            </article>
+
+            <!-- System 02: granular_mujoco -->
+            <article class="system-card">
+              <div class="system-card-top">
+                <span class="system-card-index">02 / 2026</span>
+                <span>MUJOCO PLUGIN · SIM VIDEO</span>
+              </div>
+              <div class="system-media-frame">
+                <video
+                  src="assets/granular-mujoco-sim.webm"
+                  autoplay
+                  muted
+                  loop
+                  playsinline
+                  preload="metadata"
+                  aria-label="Live MuJoCo 3D Resistive Force Theory simulation showing real-time telemetry HUD and 3D granular force-vector arrows"
+                ></video>
+              </div>
+              <div class="system-card-body">
+                <span class="system-card-domain">Open-Source Physics Plugin · MuJoCo</span>
+                <h3 class="system-card-title">granular_mujoco: 3D Granular &amp; RFT Simulator</h3>
+                <p class="system-card-desc">
+                  Robot-agnostic 3D Resistive Force Theory (RFT) and KKT equality-constrained implicit damping plugin for MuJoCo in Python. Simulates arbitrary MJCF/STL mechanisms in dry or cohesive sand with live 3D force-vector arrows, validated against Science (2013) &amp; PRL benchmarks.
+                </p>
+                <div class="system-card-metrics">
+                  <div class="system-metric">
+                    <span class="system-metric-k">Validation</span>
+                    <span class="system-metric-v">R² = 1.000</span>
+                  </div>
+                  <div class="system-metric">
+                    <span class="system-metric-k">COT</span>
+                    <span class="system-metric-v">4.05 · 0.57 N·m</span>
+                  </div>
+                  <div class="system-metric">
+                    <span class="system-metric-k">Suite</span>
+                    <span class="system-metric-v">5 / 5 PASS</span>
+                  </div>
+                </div>
+                <div class="system-card-footer">
+                  <span class="mono" style="font-size: 0.7rem; color: var(--text-muted);">Python · 3D RFT · KKT · Pytest</span>
+                  <a class="text-link" href="https://github.com/HMAmmaar/mujoco_sand_sim" target="_blank" rel="noopener noreferrer">
+                    Simulator <span class="arrow-shift" aria-hidden="true">↗</span>
+                  </a>
+                </div>
+              </div>
+            </article>
+
+            <!-- System 03: Science Fair 2025 Holonomic X-Drive -->
+            <article class="system-card">
+              <div class="system-card-top">
+                <span class="system-card-index">03 / 2025</span>
+                <span>WORKSHOP HARDWARE · VIDEO</span>
+              </div>
+              <div class="system-media-frame">
+                <video
+                  src="assets/x-drive-robot.webm"
+                  autoplay
+                  muted
+                  loop
+                  playsinline
+                  preload="metadata"
+                  aria-label="Workshop bench test of the full-scale Science Fair 2025 VEX V5 holonomic X-Drive robot with active intake and flywheel mechanism"
+                ></video>
+              </div>
+              <div class="system-card-body">
+                <span class="system-card-domain">Science Fair 2025 · Holonomic X-Drive</span>
+                <h3 class="system-card-title">Science Fair 2025: Holonomic X-Drive Robot</h3>
+                <p class="system-card-desc">
+                  Full-scale VEX V5 holonomic X-drive robot combining a 45° omnidirectional chassis (simultaneous 3-DOF translation and zero-radius rotation) with a multi-stage rubber-band intake and dual-flywheel mechanism, backed by assembly CAD and DXF fabrication profiles.
+                </p>
+                <div class="system-card-metrics">
+                  <div class="system-metric">
+                    <span class="system-metric-k">Geometry</span>
+                    <span class="system-metric-v">45° X-Drive</span>
+                  </div>
+                  <div class="system-metric">
+                    <span class="system-metric-k">Modules</span>
+                    <span class="system-metric-v">4 Omni Drive</span>
+                  </div>
+                  <div class="system-metric">
+                    <span class="system-metric-k">Agility</span>
+                    <span class="system-metric-v">3-DOF Planar</span>
+                  </div>
+                </div>
+                <div class="system-card-footer">
+                  <span class="mono" style="font-size: 0.7rem; color: var(--text-muted);">VEX V5 · Python · CAD / DXF</span>
+                  <a class="text-link" href="https://github.com/HMAmmaar/Science-Fair-2025" target="_blank" rel="noopener noreferrer">
+                    GitHub <span class="arrow-shift" aria-hidden="true">↗</span>
+                  </a>
+                </div>
+              </div>
+            </article>
+
+            <!-- System 04: Relic Rush (NO "Assessment 5" in visible title) -->
+            <article class="system-card">
+              <div class="system-card-top">
+                <span class="system-card-index">04 / 2026</span>
+                <span>C11 ENGINE · LIVE GAMEPLAY</span>
+              </div>
+              <div class="system-media-frame">
+                <video
+                  src="assets/relic-rush-gameplay.webm"
+                  autoplay
+                  muted
+                  loop
+                  playsinline
+                  preload="metadata"
+                  aria-label="Live terminal gameplay capture of Relic Rush running in C11 and ncurses"
+                ></video>
+              </div>
+              <div class="system-card-body">
+                <span class="system-card-domain">Systems Programming · C11 &amp; Pathfinding</span>
+                <h3 class="system-card-title">Relic Rush: Fog-Aware Multi-Algorithm Engine</h3>
+                <p class="system-card-desc">
+                  Real-time terminal pathfinding engine written in strict C11 (-Wall -Wextra -Wpedantic) with ncurses. Implements selectable BFS, Dijkstra, and trap-weighted A* planners with fog-of-war frontier exploration, collision avoidance, and 5-level procedural arena scaling.
+                </p>
+                <div class="system-card-metrics">
+                  <div class="system-metric">
+                    <span class="system-metric-k">Planners</span>
+                    <span class="system-metric-v">BFS · Dijk · A*</span>
+                  </div>
+                  <div class="system-metric">
+                    <span class="system-metric-k">Standard</span>
+                    <span class="system-metric-v">C11 Pedantic</span>
+                  </div>
+                  <div class="system-metric">
+                    <span class="system-metric-k">Arenas</span>
+                    <span class="system-metric-v">5 Dynamic</span>
+                  </div>
+                </div>
+                <div class="system-card-footer">
+                  <span class="mono" style="font-size: 0.7rem; color: var(--text-muted);">C11 · ncurses · GCC · Make</span>
+                  <a class="text-link" href="https://github.com/HMAmmaar/Relic-Rush-Assesment-5" target="_blank" rel="noopener noreferrer">
+                    GitHub <span class="arrow-shift" aria-hidden="true">↗</span>
+                  </a>
+                </div>
+              </div>
+            </article>
+
+            <!-- System 05: F1 Car CAD -->
+            <article class="system-card">
+              <div class="system-card-top">
+                <span class="system-card-index">05 / 2026</span>
+                <span>ONSHAPE CAD · 3D RENDER</span>
+              </div>
+              <div class="system-media-frame">
+                <img
+                  src="assets/f1-car-cad.png"
+                  alt="Studio 3D render of Muhammad Hurzuk's Onshape F1 Car CAD STL model"
+                  loading="lazy"
+                />
+              </div>
+              <div class="system-card-body">
+                <span class="system-card-domain">Mechanical CAD · Onshape Assembly</span>
+                <h3 class="system-card-title">F1 Car CAD: Aerodynamic Chassis &amp; Wings</h3>
+                <p class="system-card-desc">
+                  Full 3D Formula 1 chassis assembly modeled in Onshape (615,524-triangle high-resolution STL mesh) featuring multi-element front wing endplates, sculpted sidepods, cockpit halo and airbox intake, rear wing assembly, and suspension wheel hubs.
+                </p>
+                <div class="system-card-metrics">
+                  <div class="system-metric">
+                    <span class="system-metric-k">Mesh</span>
+                    <span class="system-metric-v">615K Tris</span>
+                  </div>
+                  <div class="system-metric">
+                    <span class="system-metric-k">Platform</span>
+                    <span class="system-metric-v">Onshape 3D</span>
+                  </div>
+                  <div class="system-metric">
+                    <span class="system-metric-k">Aero</span>
+                    <span class="system-metric-v">4 Assemblies</span>
+                  </div>
+                </div>
+                <div class="system-card-footer">
+                  <span class="mono" style="font-size: 0.7rem; color: var(--text-muted);">Onshape · Surface CAD · STL</span>
+                  <a class="text-link" href="https://github.com/HMAmmaar/CAD-projects" target="_blank" rel="noopener noreferrer">
+                    CAD Repo <span class="arrow-shift" aria-hidden="true">↗</span>
+                  </a>
+                </div>
+              </div>
+            </article>
+
+            <!-- System 06: Python F1 Car Simulator -->
+            <article class="system-card">
+              <div class="system-card-top">
+                <span class="system-card-index">06 / 2026</span>
+                <span>PYGAME · LIVE GAMEPLAY</span>
+              </div>
+              <div class="system-media-frame">
+                <video
+                  src="assets/f1-simulator-gameplay.webm"
+                  autoplay
+                  muted
+                  loop
+                  playsinline
+                  preload="metadata"
+                  aria-label="Live gameplay video of the Python F1 Car Simulator showing F1 cars racing around the circuit with live gap timer and minimap"
+                ></video>
+              </div>
+              <div class="system-card-body">
+                <span class="system-card-domain">Motorsport Simulation · Python &amp; Pygame</span>
+                <h3 class="system-card-title">Python F1 Car Simulator</h3>
+                <p class="system-card-desc">
+                  Five-iteration Pygame circuit racing simulator featuring multi-track selection, custom F1 car liveries, waypoint-following AI opponent racing, pixel-mask boundary collision handling, live lap-time and gap telemetry HUD, zoomed chase camera, and minimap.
+                </p>
+                <div class="system-card-metrics">
+                  <div class="system-metric">
+                    <span class="system-metric-k">Release</span>
+                    <span class="system-metric-v">v5 Final</span>
+                  </div>
+                  <div class="system-metric">
+                    <span class="system-metric-k">Tick Rate</span>
+                    <span class="system-metric-v">120 Hz</span>
+                  </div>
+                  <div class="system-metric">
+                    <span class="system-metric-k">HUD</span>
+                    <span class="system-metric-v">AI + Minimap</span>
+                  </div>
+                </div>
+                <div class="system-card-footer">
+                  <span class="mono" style="font-size: 0.7rem; color: var(--text-muted);">Python · Pygame · Waypoint AI</span>
+                  <a class="text-link" href="https://github.com/HMAmmaar/Python-F1-Car-Simulator-" target="_blank" rel="noopener noreferrer">
+                    Simulator <span class="arrow-shift" aria-hidden="true">↗</span>
+                  </a>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         (02) EXPERIENCE & EDUCATION: ANIMATED PROCESS TIMELINE
+         ==================================================================== -->
+    <section id="timeline" class="section-band" aria-labelledby="timeline-heading">
+      <div class="container">
+        <div class="timeline-layout">
+          <div class="timeline-aside">
+            <span class="pill-badge">(02) TIMELINE</span>
+            <h2 id="timeline-heading" class="serif-heading section-title">
+              Experience, Education &amp; <em>Recognition</em>
+            </h2>
+            <p class="timeline-aside-note">
+              Academic engineering track at UCL, transport infrastructure CAD &amp; signalling placement at TfL, AI robotics hackathons, mentoring, and university athletics.
+            </p>
+          </div>
+
+          <div class="timeline-container" id="process-timeline">
+            <!-- 1px Track filled dynamically with #E8A85A via scaleY on scroll -->
+            <div class="timeline-track" aria-hidden="true">
+              <div class="timeline-fill" id="timeline-fill"></div>
+            </div>
+
+            <div class="timeline-list">
+              <article class="timeline-item">
+                <span class="timeline-node" aria-hidden="true"></span>
+                <div class="timeline-meta">
+                  <span class="timeline-year">2026 – 2030</span>
+                  <span>·</span>
+                  <span>University College London (UCL)</span>
+                </div>
+                <h3 class="timeline-role">UCL MEng Robotics &amp; AI</h3>
+                <p class="timeline-desc">
+                  Integrated Master of Engineering in Robotics &amp; Artificial Intelligence within UCL Computer Science. Coursework and lab projects spanning systems programming in C11 (COMP0204), mechatronics and mechanical fabrication (COMP0205), physically validated MuJoCo simulation, and embodied AI.
+                </p>
+              </article>
+
+              <article class="timeline-item">
+                <span class="timeline-node" aria-hidden="true"></span>
+                <div class="timeline-meta">
+                  <span class="timeline-year">2026</span>
+                  <span>·</span>
+                  <span>Transport for London · 5 Endeavour Square, Stratford</span>
+                </div>
+                <h3 class="timeline-role">Transport for London Placement</h3>
+                <p class="timeline-desc">
+                  Engineering, signalling, and CAD placement shadowing CBTC signalling and 4LM upgrade teams (with Hitachi), depot scheduling and Tracker.net live train monitoring, TfL Pathway project management, and Underground station CAD planning in Bentley MicroStation, including 2024 Tube Stock Piccadilly line clearances, bogie-to-track alignment, Holborn gap fillers, and fire damper layouts.
+                </p>
+              </article>
+
+              <article class="timeline-item">
+                <span class="timeline-node" aria-hidden="true"></span>
+                <div class="timeline-meta">
+                  <span class="timeline-year">2026</span>
+                  <span>·</span>
+                  <span>UCL Computer Science &amp; UCL AI Society</span>
+                </div>
+                <h3 class="timeline-role">UCL Academic Rep &amp; AgentVerse 2026 / Build Night</h3>
+                <p class="timeline-desc">
+                  Serve as UCL Academic Representative advocating for Robotics &amp; AI cohort curriculum and lab resources. Co-built ECO SWARM at UCL AgentVerse 2026 (5-robot Spot fleet in MuJoCo 4.0 with 4-bit PaliGemma-3B &amp; Gemma-2-2B-IT under a 25 W edge budget and 4.1 m hazmat quarantine), and shipped BuildScout at UCL Build Night (UCL AI Society × TinyFish) for live-web project discovery.
+                </p>
+              </article>
+
+              <article class="timeline-item">
+                <span class="timeline-node" aria-hidden="true"></span>
+                <div class="timeline-meta">
+                  <span class="timeline-year">2022 – 2026</span>
+                  <span>·</span>
+                  <span>Athletics, Robotics Coaching &amp; Humanitarian Service</span>
+                </div>
+                <h3 class="timeline-role">Eton Fives Champion &amp; VEX IQ Coaching / Seven Spikes Relief</h3>
+                <p class="timeline-desc">
+                  Won UCL's first Men's Universities Eton Fives title since 2020 (at Eton). Coached and mentored junior robotics teams in VEX IQ drivetrain design, sensors, and competition strategy. Over four years of voluntary service with Seven Spikes Relief Foundation, rowing to 1st place overall and £33,760.22 team fundraising in the An Noor Charity Boat Race.
+                </p>
+              </article>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         (03) REPOSITORY INDEX & TECHNICAL CAPABILITIES
+         ==================================================================== -->
+    <section id="archive" class="section-band" aria-labelledby="archive-heading">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-header-left">
+            <span class="pill-badge">(03) ARCHIVE</span>
+            <h2 id="archive-heading" class="serif-heading section-title">
+              Complete Public Repository Index
+            </h2>
+          </div>
+
+          <div class="archive-controls" role="group" aria-label="Filter repositories by domain">
+            <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">All (10)</button>
+            <button class="filter-btn" type="button" data-filter="robotics" aria-pressed="false">Robotics</button>
+            <button class="filter-btn" type="button" data-filter="hardware" aria-pressed="false">CAD</button>
+            <button class="filter-btn" type="button" data-filter="algorithms" aria-pressed="false">Algorithms</button>
+            <button class="filter-btn" type="button" data-filter="software" aria-pressed="false">Software</button>
+          </div>
+        </div>
+
+        <div class="archive-list" id="archive-list" role="region" aria-label="GitHub repositories">
+          <div class="archive-head" aria-hidden="true">
+            <span>Year</span>
+            <span>Repository</span>
+            <span>Domain</span>
+            <span>Stack</span>
+            <span style="text-align: right;">Source</span>
+          </div>
+
+          <article class="archive-row" data-category="hardware">
+            <span class="archive-year">2026</span>
+            <div class="archive-main">
+              <span class="archive-name">burrowing-robot-cad</span>
+              <span class="archive-desc">Complete v6.1 CAD &amp; fabrication package for UCL COMP0205: 25 STL parts, Bambu Lab .3mf plates, laser-cut DXF profiles, Fusion 360 Python scripts, and assembly manual.</span>
+            </div>
+            <span class="archive-domain">Mechanical CAD / v6.1</span>
+            <span class="archive-stack">Fusion 360 · Python · STL · DXF</span>
+            <a class="archive-link" href="https://github.com/HMAmmaar/burrowing-robot-cad" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          </article>
+
+          <article class="archive-row" data-category="robotics">
+            <span class="archive-year">2026</span>
+            <div class="archive-main">
+              <span class="archive-name">granular_mujoco (mujoco_sand_sim)</span>
+              <span class="archive-desc">General-purpose 3D Resistive Force Theory (RFT) &amp; KKT equality-constrained granular soil mechanics plugin for MuJoCo, driving 22 burrowing robot iterations.</span>
+            </div>
+            <span class="archive-domain">Terramechanics / Sim</span>
+            <span class="archive-stack">Python · MuJoCo · NumPy · Pytest</span>
+            <a class="archive-link" href="https://github.com/HMAmmaar/mujoco_sand_sim" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          </article>
+
+          <article class="archive-row" data-category="robotics">
+            <span class="archive-year">2026</span>
+            <div class="archive-main">
+              <span class="archive-name">Spot-Litter-Picking-Robot</span>
+              <span class="archive-desc">Multi-robot Boston Dynamics Spot park-cleaning fleet: MuJoCo 4.0 Highams Park 1:1 digital twin built for UCL AgentVerse 2026.</span>
+            </div>
+            <span class="archive-domain">Legged Robotics / VLM</span>
+            <span class="archive-stack">Python · MuJoCo · Modal · FastAPI · ZMQ</span>
+            <a class="archive-link" href="https://github.com/HMAmmaar/Spot-Litter-Picking-Robot" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          </article>
+
+          <article class="archive-row" data-category="algorithms">
+            <span class="archive-year">2026</span>
+            <div class="archive-main">
+              <span class="archive-name">
+                Karting Track Racing Line Solver (karting-track-line-solver)
+                <span class="wip-badge">[WIP]</span>
+              </span>
+              <span class="archive-desc">Satellite-calibrated 3D geometry &amp; CasADi 3.8.2 / IPOPT minimum-lap-time Nonlinear Optimal Control solver (N = 416 nodes, 3.5 m mezzanine ramps, 42.18 s warm / 45.27 s cold lap regimes) for TeamSport Docklands with interactive telemetry visualizer.</span>
+            </div>
+            <span class="archive-domain">Optimal Control / OCP</span>
+            <span class="archive-stack">Python · CasADi · IPOPT · NumPy · Node.js</span>
+            <a class="archive-link" href="https://github.com/HMAmmaar/karting-track-line-solver" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          </article>
+
+          <article class="archive-row" data-category="algorithms">
+            <span class="archive-year">2026</span>
+            <div class="archive-main">
+              <span class="archive-name">Relic Rush</span>
+              <span class="archive-desc">Fog-aware C11 terminal engine comparing BFS, Dijkstra, and trap-weighted A* against human players in ncurses.</span>
+            </div>
+            <span class="archive-domain">Algorithms / C11</span>
+            <span class="archive-stack">C11 · ncurses · GCC · Make</span>
+            <a class="archive-link" href="https://github.com/HMAmmaar/Relic-Rush-Assesment-5" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          </article>
+
+          <article class="archive-row" data-category="software">
+            <span class="archive-year">2026</span>
+            <div class="archive-main">
+              <span class="archive-name">
+                Allergen Scan (allergenscan)
+                <span class="wip-badge">[WIP]</span>
+              </span>
+              <span class="archive-desc">Mobile-first, evidence-based allergen and halal menu verification aid with modular TypeScript architecture.</span>
+            </div>
+            <span class="archive-domain">Applied Software</span>
+            <span class="archive-stack">TypeScript · Next.js · Vitest</span>
+            <a class="archive-link" href="https://github.com/HMAmmaar/allergenscan" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          </article>
+
+          <article class="archive-row" data-category="software">
+            <span class="archive-year">2026</span>
+            <div class="archive-main">
+              <span class="archive-name">BuildScout</span>
+              <span class="archive-desc">Built at UCL Build Night (UCL AI Society × TinyFish): live-web engineering project discovery and personalized build-path generator.</span>
+            </div>
+            <span class="archive-domain">AI Tooling / Hackathon</span>
+            <span class="archive-stack">JavaScript · TinyFish · GitHub Analysis</span>
+            <a class="archive-link" href="https://github.com/HMAmmaar/BuildScout" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          </article>
+
+          <article class="archive-row" data-category="hardware">
+            <span class="archive-year">2026</span>
+            <div class="archive-main">
+              <span class="archive-name">CAD-projects</span>
+              <span class="archive-desc">Mechanical CAD assemblies and fabrication-ready DXF engineering drawings for the Onshape F1 Car and Holonomic X-Drive robot.</span>
+            </div>
+            <span class="archive-domain">Mechanical CAD</span>
+            <span class="archive-stack">Onshape · STL · DXF</span>
+            <a class="archive-link" href="https://github.com/HMAmmaar/CAD-projects" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          </article>
+
+          <article class="archive-row" data-category="algorithms">
+            <span class="archive-year">2026</span>
+            <div class="archive-main">
+              <span class="archive-name">Python-F1-Car-Simulator-</span>
+              <span class="archive-desc">Five-iteration Pygame racing simulator featuring AI opponent pathing, boundary collision handling, lap telemetry, and leaderboards.</span>
+            </div>
+            <span class="archive-domain">Simulation / Python</span>
+            <span class="archive-stack">Python · Pygame</span>
+            <a class="archive-link" href="https://github.com/HMAmmaar/Python-F1-Car-Simulator-" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          </article>
+
+          <article class="archive-row" data-category="robotics">
+            <span class="archive-year">2025</span>
+            <div class="archive-main">
+              <span class="archive-name">Science-Fair-2025</span>
+              <span class="archive-desc">Science Fair 2025 holonomic X-Drive robotics hardware &amp; Python control codebase.</span>
+            </div>
+            <span class="archive-domain">Holonomic Robotics</span>
+            <span class="archive-stack">Python · VEX V5 · X-Drive</span>
+            <a class="archive-link" href="https://github.com/HMAmmaar/Science-Fair-2025" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          </article>
+        </div>
+
+        <!-- Verified Technical Stack Matrix -->
+        <div class="stack-grid" aria-label="Verified technical stack">
+          <div class="stack-col">
+            <h3 class="stack-col-title">01 / Simulation &amp; Physics</h3>
+            <ul class="stack-list">
+              <li>MuJoCo 4.0 (MJCF / MjSpec)</li>
+              <li>Google Scanned Objects (GSO)</li>
+              <li>3D Resistive Force Theory (RFT)</li>
+              <li>KKT Implicit Constraint Damping</li>
+              <li>OSM &amp; DEFRA 1 m LiDAR DTM</li>
+            </ul>
+          </div>
+
+          <div class="stack-col">
+            <h3 class="stack-col-title">02 / Languages &amp; Systems</h3>
+            <ul class="stack-list">
+              <li>Python (NumPy · SciPy · Pytest)</li>
+              <li>C11 (GCC · Make · ncurses)</li>
+              <li>TypeScript / JavaScript</li>
+              <li>FastAPI · ZeroMQ · SSE</li>
+              <li>HTML5 / CSS3</li>
+            </ul>
+          </div>
+
+          <div class="stack-col">
+            <h3 class="stack-col-title">03 / AI &amp; Planning</h3>
+            <ul class="stack-list">
+              <li>PaliGemma-3B (Vision-Language)</li>
+              <li>Gemma-2-2B-IT (Fleet Strategy)</li>
+              <li>Modal Cloud GPU Deployment</li>
+              <li>Hungarian Task Allocation</li>
+              <li>A* · Dijkstra · BFS · Voronoi</li>
+            </ul>
+          </div>
+
+          <div class="stack-col">
+            <h3 class="stack-col-title">04 / Mechanical CAD</h3>
+            <ul class="stack-list">
+              <li>Autodesk Fusion 360 (STL / STEP)</li>
+              <li>Bentley MicroStation (2D/3D)</li>
+              <li>Onshape 3D Surface Modeling</li>
+              <li>4-Bar Linkages &amp; Gear Trains</li>
+              <li>Laser-Cut Fabrication DXFs</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ====================================================================
+       FOOTER & CONTACT
+       ==================================================================== -->
+  <footer id="contact" class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div>
+          <span class="pill-badge" style="margin-bottom: var(--space-4);">(04) CONTACT</span>
+          <h2 class="serif-heading footer-headline">
+            Open for robotics research &amp; <em>engineering</em> collaborations.
+          </h2>
+        </div>
+
+        <div class="footer-cta-group">
+          <a class="btn btn-primary btn-magnetic" href="https://github.com/HMAmmaar" target="_blank" rel="noopener noreferrer">
+            GitHub Profile <span class="arrow-shift" aria-hidden="true">↗</span>
+          </a>
+          <a class="btn btn-secondary" href="https://uk.linkedin.com/in/muhammad-hurzuk" target="_blank" rel="noopener noreferrer">
+            LinkedIn <span class="arrow-shift" aria-hidden="true">↗</span>
+          </a>
+          <a class="btn btn-secondary" href="#top" aria-label="Back to top">
+            Top ↑
+          </a>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>MUHAMMAD HURZUK · MEng ROBOTICS &amp; AI, UCL</span>
+        <span>LONDON, UK · 2026</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
