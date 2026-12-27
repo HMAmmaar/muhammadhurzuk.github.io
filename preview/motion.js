@@ -12,7 +12,445 @@
 
   const CHANNELS = ["#2D8CFF", "#F5C400", "#22D36B", "#FF3B30"];
 
+  /* ------------------------------------------------------------------------
+     Live 4-Channel Interactive PCB Signal-Bus Canvas Background
+     ------------------------------------------------------------------------ */
+  const initBackgroundCircuit = (isReducedMotion = false, gsapLib = null) => {
+    const canvas = document.getElementById("bg-circuit-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const hexToRgb = (hex) => {
+      const h = hex.replace("#", "");
+      return [
+        parseInt(h.slice(0, 2), 16),
+        parseInt(h.slice(2, 4), 16),
+        parseInt(h.slice(4, 6), 16)
+      ];
+    };
+    const channelRgb = CHANNELS.map(hexToRgb);
+
+    // Deterministic Mulberry32 PRNG for clean, balanced schematic routes
+    const createRng = (seed) => {
+      let a = seed >>> 0;
+      return () => {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    };
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let tileH = 1100;
+    let routes = [];
+    let packets = [];
+    let rings = [];
+    let frames = 0;
+    let lastTime = performance.now();
+    let lastScrollY = window.scrollY || 0;
+    let scrollBoost = 1;
+    let pointerX = -9999;
+    let pointerY = -9999;
+    let pointerActive = false;
+
+    const buildScene = () => {
+      width = Math.max(window.innerWidth, 320);
+      height = Math.max(window.innerHeight, 360);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const isMobile = width < 768;
+      tileH = Math.max(height * 1.4, 980);
+      const rng = createRng(isMobile ? 202607 : 202614);
+      const routeCount = isMobile ? 8 : 16;
+      routes = [];
+
+      const addRouteMeta = (pts, chIdx) => {
+        const cum = [0];
+        let total = 0;
+        let minX = pts[0][0];
+        let maxX = pts[0][0];
+        let minY = pts[0][1];
+        let maxY = pts[0][1];
+        for (let i = 1; i < pts.length; i++) {
+          const dx = pts[i][0] - pts[i - 1][0];
+          const dy = pts[i][1] - pts[i - 1][1];
+          total += Math.hypot(dx, dy);
+          cum.push(total);
+          if (pts[i][0] < minX) minX = pts[i][0];
+          if (pts[i][0] > maxX) maxX = pts[i][0];
+          if (pts[i][1] < minY) minY = pts[i][1];
+          if (pts[i][1] > maxY) maxY = pts[i][1];
+        }
+        if (total < 120) return;
+        routes.push({
+          pts,
+          cum,
+          total,
+          chIdx,
+          color: CHANNELS[chIdx],
+          rgb: channelRgb[chIdx],
+          minX,
+          maxX,
+          minY,
+          maxY
+        });
+      };
+
+      // 1. Vertical-spanning buses biased along left/right gutters and clean mid lanes
+      const vertCount = isMobile ? 5 : 9;
+      for (let i = 0; i < vertCount; i++) {
+        const side = i % 2 === 0 ? 0 : 1;
+        let x0;
+        if (isMobile) {
+          const lanes = [0.055, 0.14, 0.86, 0.945, 0.52];
+          x0 = width * lanes[i % lanes.length];
+        } else if (i < 6) {
+          const frac = side === 0 ? 0.035 + Math.floor(i / 2) * 0.055 : 0.965 - Math.floor(i / 2) * 0.055;
+          x0 = width * frac;
+        } else {
+          x0 = width * (0.28 + ((i - 6) * 0.22));
+        }
+        const jog1 = (side === 0 ? 1 : -1) * (24 + rng() * (isMobile ? 28 : 56));
+        const yA = tileH * (0.14 + rng() * 0.2);
+        const yB = yA + Math.abs(jog1);
+        const yC = tileH * (0.56 + rng() * 0.16);
+        const yD = yC + Math.abs(jog1);
+        const pts = [
+          [x0, 0],
+          [x0, yA],
+          [x0 + jog1, yB],
+          [x0 + jog1, yC],
+          [x0, yD],
+          [x0, tileH]
+        ];
+        addRouteMeta(pts, i % CHANNELS.length);
+      }
+
+      // 2. Horizontal 45°-chamfered cross-buses bridging across viewport bands
+      const horizCount = routeCount - vertCount;
+      for (let j = 0; j < horizCount; j++) {
+        const bandY = ((j + 0.55) / horizCount) * tileH;
+        const leftToRight = j % 2 === 0;
+        const startX = leftToRight ? -10 : width + 10;
+        const endX = leftToRight ? width + 10 : -10;
+        const dir = leftToRight ? 1 : -1;
+        const x1 = width * (leftToRight ? 0.2 + rng() * 0.16 : 0.8 - rng() * 0.16);
+        const step = (rng() > 0.5 ? 1 : -1) * (26 + rng() * (isMobile ? 24 : 44));
+        const x2 = x1 + dir * Math.abs(step);
+        const x3 = width * (leftToRight ? 0.62 + rng() * 0.18 : 0.38 - rng() * 0.18);
+        const x4 = x3 + dir * Math.abs(step);
+        const pts = [
+          [startX, bandY],
+          [x1, bandY],
+          [x2, bandY + step],
+          [x3, bandY + step],
+          [x4, bandY],
+          [endX, bandY]
+        ];
+        addRouteMeta(pts, (j + 1) % CHANNELS.length);
+      }
+
+      // 3. Seed animated signal packets along routes
+      const packetCount = isMobile ? 10 : 18;
+      packets = [];
+      for (let k = 0; k < packetCount; k++) {
+        const routeIdx = k % routes.length;
+        const r = routes[routeIdx];
+        const dir = k % 3 === 0 ? -1 : 1;
+        packets.push({
+          routeIdx,
+          dist: rng() * r.total,
+          prevDist: 0,
+          speed: 65 + rng() * 80,
+          trail: 64 + rng() * 44,
+          dir
+        });
+        packets[packets.length - 1].prevDist = packets[packets.length - 1].dist;
+      }
+      rings = [];
+    };
+
+    const sampleRoute = (r, d) => {
+      const clamped = Math.max(0, Math.min(r.total, d));
+      for (let i = 1; i < r.cum.length; i++) {
+        if (clamped <= r.cum[i] || i === r.cum.length - 1) {
+          const segStart = r.cum[i - 1];
+          const segLen = r.cum[i] - segStart || 1;
+          const t = (clamped - segStart) / segLen;
+          const a = r.pts[i - 1];
+          const b = r.pts[i];
+          return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        }
+      }
+      return r.pts[0];
+    };
+
+    const drawTileLayer = (offsetY, drawPackets, drawRings) => {
+      // Resting copper traces & annular vias
+      for (let i = 0; i < routes.length; i++) {
+        const r = routes[i];
+        const rMinY = r.minY + offsetY;
+        const rMaxY = r.maxY + offsetY;
+        if (rMaxY < -20 || rMinY > height + 20) continue;
+
+        ctx.beginPath();
+        ctx.moveTo(r.pts[0][0], r.pts[0][1] + offsetY);
+        for (let p = 1; p < r.pts.length; p++) {
+          ctx.lineTo(r.pts[p][0], r.pts[p][1] + offsetY);
+        }
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.048)";
+        ctx.lineWidth = 1;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.stroke();
+
+        // Inductive cursor probe coupling (fine pointer desktop only)
+        let routeProx = 0;
+        if (pointerActive && finePointer && !isReducedMotion) {
+          const dx = Math.max(r.minX - pointerX, 0, pointerX - r.maxX);
+          const dy = Math.max(rMinY - pointerY, 0, pointerY - rMaxY);
+          if (Math.hypot(dx, dy) < 185) {
+            for (let p = 1; p < r.pts.length; p++) {
+              const ax = r.pts[p - 1][0];
+              const ay = r.pts[p - 1][1] + offsetY;
+              const bx = r.pts[p][0];
+              const by = r.pts[p][1] + offsetY;
+              const vx = bx - ax;
+              const vy = by - ay;
+              const lenSq = vx * vx + vy * vy || 1;
+              const proj = Math.max(0, Math.min(1, ((pointerX - ax) * vx + (pointerY - ay) * vy) / lenSq));
+              const dist = Math.hypot(pointerX - (ax + vx * proj), pointerY - (ay + vy * proj));
+              if (dist < 185) {
+                const prox = 1 - dist / 185;
+                if (prox > routeProx) routeProx = prox;
+                ctx.beginPath();
+                ctx.moveTo(ax, ay);
+                ctx.lineTo(bx, by);
+                ctx.strokeStyle = `rgba(${r.rgb[0]}, ${r.rgb[1]}, ${r.rgb[2]}, ${(prox * 0.36).toFixed(3)})`;
+                ctx.lineWidth = 1.45;
+                ctx.stroke();
+              }
+            }
+          }
+        }
+
+        // Annular vias at every interior corner vertex
+        for (let v = 1; v < r.pts.length - 1; v++) {
+          const vx = r.pts[v][0];
+          const vy = r.pts[v][1] + offsetY;
+          if (vy < -16 || vy > height + 16) continue;
+          let viaProx = 0;
+          if (pointerActive && finePointer && !isReducedMotion) {
+            const d = Math.hypot(pointerX - vx, pointerY - vy);
+            if (d < 185) viaProx = Math.max(viaProx, 1 - d / 185);
+          }
+          ctx.beginPath();
+          ctx.arc(vx, vy, 2.6, 0, Math.PI * 2);
+          ctx.fillStyle = "#050608";
+          ctx.fill();
+          ctx.lineWidth = 1.1;
+          if (viaProx > 0.04) {
+            ctx.strokeStyle = `rgba(${r.rgb[0]}, ${r.rgb[1]}, ${r.rgb[2]}, ${(0.18 + viaProx * 0.6).toFixed(3)})`;
+          } else {
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+          }
+          ctx.stroke();
+        }
+      }
+
+      // Live signal packets
+      if (drawPackets) {
+        for (let i = 0; i < packets.length; i++) {
+          const pkt = packets[i];
+          const r = routes[pkt.routeIdx];
+          const head = sampleRoute(r, pkt.dist);
+          const hy = head[1] + offsetY;
+          if (hy < -140 || hy > height + 140) continue;
+
+          const tailStart = pkt.dist - pkt.dir * pkt.trail;
+          const steps = 6;
+          for (let s = 0; s < steps; s++) {
+            const d0 = tailStart + (pkt.dir * pkt.trail * s) / steps;
+            const d1 = tailStart + (pkt.dir * pkt.trail * (s + 1)) / steps;
+            if ((d0 < 0 && d1 < 0) || (d0 > r.total && d1 > r.total)) continue;
+            const p0 = sampleRoute(r, d0);
+            const p1 = sampleRoute(r, d1);
+            const alpha = ((s + 1) / steps) * 0.62;
+            ctx.beginPath();
+            ctx.moveTo(p0[0], p0[1] + offsetY);
+            ctx.lineTo(p1[0], p1[1] + offsetY);
+            ctx.strokeStyle = `rgba(${r.rgb[0]}, ${r.rgb[1]}, ${r.rgb[2]}, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = 1.65;
+            ctx.lineCap = "round";
+            ctx.stroke();
+          }
+
+          // Subtle probe head + tiny halo
+          ctx.beginPath();
+          ctx.arc(head[0], hy, 6, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${r.rgb[0]}, ${r.rgb[1]}, ${r.rgb[2]}, 0.18)`;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(head[0], hy, 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${r.rgb[0]}, ${r.rgb[1]}, ${r.rgb[2]}, 0.94)`;
+          ctx.fill();
+        }
+      }
+
+      // Concentric via ping rings
+      if (drawRings && rings.length) {
+        for (let i = 0; i < rings.length; i++) {
+          const rg = rings[i];
+          const ry = rg.y + offsetY;
+          if (ry < -24 || ry > height + 24) continue;
+          const t = rg.age / rg.life;
+          const rad = 3 + t * 8;
+          const alpha = (1 - t) * 0.5;
+          ctx.beginPath();
+          ctx.arc(rg.x, ry, rad, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${rg.rgb[0]}, ${rg.rgb[1]}, ${rg.rgb[2]}, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        }
+      }
+    };
+
+    const renderFrame = (dtSec) => {
+      frames += 1;
+      const scrollY = window.scrollY || 0;
+      const scrollDelta = Math.abs(scrollY - lastScrollY);
+      lastScrollY = scrollY;
+      const targetBoost = Math.min(2.8, 1 + scrollDelta * 0.045);
+      scrollBoost += (targetBoost - scrollBoost) * Math.min(1, dtSec * 8);
+      scrollBoost += (1 - scrollBoost) * Math.min(1, dtSec * 2.2);
+
+      // Update signal packets & spawn via pings
+      if (!isReducedMotion && dtSec > 0) {
+        for (let i = 0; i < packets.length; i++) {
+          const pkt = packets[i];
+          const r = routes[pkt.routeIdx];
+          pkt.prevDist = pkt.dist;
+          pkt.dist += pkt.speed * scrollBoost * pkt.dir * dtSec;
+
+          for (let v = 1; v < r.cum.length - 1; v++) {
+            const vd = r.cum[v];
+            const crossedFwd = pkt.dir > 0 && pkt.prevDist < vd && pkt.dist >= vd;
+            const crossedRev = pkt.dir < 0 && pkt.prevDist > vd && pkt.dist <= vd;
+            if ((crossedFwd || crossedRev) && rings.length < 32) {
+              rings.push({ x: r.pts[v][0], y: r.pts[v][1], rgb: r.rgb, age: 0, life: 0.45 });
+            }
+          }
+
+          if (pkt.dir > 0 && pkt.dist > r.total + pkt.trail) {
+            pkt.dist = -pkt.trail;
+            pkt.prevDist = pkt.dist;
+          } else if (pkt.dir < 0 && pkt.dist < -pkt.trail) {
+            pkt.dist = r.total + pkt.trail;
+            pkt.prevDist = pkt.dist;
+          }
+        }
+
+        for (let i = rings.length - 1; i >= 0; i--) {
+          rings[i].age += dtSec;
+          if (rings[i].age >= rings[i].life) rings.splice(i, 1);
+        }
+      }
+
+      ctx.clearRect(0, 0, width, height);
+
+      // 1. Subtle 48px dot-grid substrate drifting at 0.08x scroll
+      const pitch = 48;
+      const dotOffsetY = -((scrollY * 0.08) % pitch);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.045)";
+      for (let gx = 24; gx < width; gx += pitch) {
+        for (let gy = dotOffsetY; gy < height + pitch; gy += pitch) {
+          ctx.fillRect(gx, gy, 1, 1);
+        }
+      }
+
+      // 2. Seamless modulo-wrapped PCB route tiles at 0.16x scroll parallax
+      const rawOffset = -((scrollY * 0.16) % tileH);
+      drawTileLayer(rawOffset, !isReducedMotion, !isReducedMotion);
+      drawTileLayer(rawOffset + tileH, !isReducedMotion, !isReducedMotion);
+      if (rawOffset > 0) {
+        drawTileLayer(rawOffset - tileH, !isReducedMotion, !isReducedMotion);
+      }
+    };
+
+    buildScene();
+    renderFrame(0);
+
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        buildScene();
+        if (isReducedMotion) renderFrame(0);
+      }, 180);
+    });
+
+    if (finePointer && !isReducedMotion) {
+      window.addEventListener(
+        "pointermove",
+        (e) => {
+          pointerX = e.clientX;
+          pointerY = e.clientY;
+          pointerActive = true;
+        },
+        { passive: true }
+      );
+      window.addEventListener("pointerleave", () => {
+        pointerActive = false;
+      });
+    }
+
+    window.__BG_CIRCUIT__ = {
+      getStats: () => ({
+        routes: routes.length,
+        packets: packets.length,
+        frames,
+        width,
+        height
+      })
+    };
+
+    if (isReducedMotion) return;
+
+    const tick = () => {
+      if (document.hidden) {
+        lastTime = performance.now();
+        return;
+      }
+      const now = performance.now();
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+      renderFrame(dt);
+    };
+
+    if (gsapLib && gsapLib.ticker) {
+      gsapLib.ticker.add(tick);
+    } else {
+      const rafLoop = () => {
+        tick();
+        requestAnimationFrame(rafLoop);
+      };
+      requestAnimationFrame(rafLoop);
+    }
+  };
+
   const setStaticFinishedState = () => {
+    initBackgroundCircuit(true, null);
     document.querySelectorAll(".timeline-item").forEach((item) => {
       item.classList.add("is-active");
     });
@@ -241,6 +679,9 @@
       Flip: !!FlipLib,
       Lenis: typeof LenisLib === "function"
     };
+
+    // Start live 4-channel interactive PCB signal-bus background
+    initBackgroundCircuit(false, gsapLib);
 
     // ----------------------------------------------------------------------
     // 0. Lenis Smooth Scroll synced to GSAP Ticker & ScrollTrigger
