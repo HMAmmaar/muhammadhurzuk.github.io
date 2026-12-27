@@ -13,29 +13,48 @@
   const CHANNELS = ["#2D8CFF", "#F5C400", "#22D36B", "#FF3B30"];
 
   /* ------------------------------------------------------------------------
-     GPU WebGL Background Engine (@paper-design/shaders@0.0.82 NeuroNoise)
-     Smooth section-aware 4-channel dark tinting + subtle scroll/cursor drift
+     Live 3D LiDAR Topographic Wireframe Terrain & Point-Cloud Scanner
+     Inspired by 1:1 Highams Park DEFRA 1m LiDAR DTM & granular terrain
      ------------------------------------------------------------------------ */
-  const initPaperShaderBackground = (isReducedMotion = false, gsapLib = null) => {
-    const host = document.getElementById("bg-shader-mount");
-    if (!host) return;
+  const initBackgroundLidar = (isReducedMotion = false, gsapLib = null) => {
+    const canvas = document.getElementById("bg-circuit-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
 
-    const SHADER_CDN = "https://cdn.jsdelivr.net/npm/@paper-design/shaders@0.0.82/dist/index.js";
-    let ready = false;
-    let initError = null;
-    let activeSection = "hero";
-    let updates = 0;
+    const RAMP = [
+      [0.0, 45, 140, 255],   // Blue #2D8CFF (valleys)
+      [0.34, 34, 211, 107],  // Green #22D36B (mid-slopes)
+      [0.72, 245, 196, 0],   // Yellow #F5C400 (ridges)
+      [1.0, 255, 59, 48]     // Red #FF3B30 (high crests)
+    ];
 
-    window.__BG_SHADER__ = {
-      getStats: () => ({
-        library: "@paper-design/shaders@0.0.82",
-        shader: "neuro-noise",
-        ready,
-        error: initError,
-        section: activeSection,
-        updates,
-        hasCanvas: !!host.querySelector("canvas")
-      })
+    const sampleRamp = (t) => {
+      const u = Math.max(0, Math.min(1, t));
+      for (let i = 1; i < RAMP.length; i++) {
+        if (u <= RAMP[i][0]) {
+          const a = RAMP[i - 1];
+          const b = RAMP[i];
+          const f = (u - a[0]) / (b[0] - a[0] || 1);
+          return [
+            Math.round(a[1] + (b[1] - a[1]) * f),
+            Math.round(a[2] + (b[2] - a[2]) * f),
+            Math.round(a[3] + (b[3] - a[3]) * f)
+          ];
+        }
+      }
+      return [255, 59, 48];
+    };
+
+    // Precomputed 64-entry RGB LUT for zero-alloc rendering
+    const COLOR_LUT = Array.from({ length: 65 }, (_, i) => sampleRamp(i / 64));
+
+    const getElevation = (wx, wz, t) => {
+      const h1 = Math.sin(wx * 0.21 + wz * 0.14) * 1.35;
+      const h2 = Math.cos(wx * 0.13 - wz * 0.24 + t * 0.22) * 0.95;
+      const h3 = Math.sin(wx * 0.34 - wz * 0.28 + t * 0.16) * 0.42;
+      const h4 = Math.cos(Math.hypot(wx * 0.11, ((wz % 42) + 42) % 42 * 0.09) - t * 0.18) * 0.48;
+      return h1 + h2 + h3 + h4;
     };
 
     const smoothstep = (edge0, edge1, x) => {
@@ -43,259 +62,369 @@
       return t * t * (3 - 2 * t);
     };
 
-    (async () => {
-      try {
-        const mod = await import(SHADER_CDN);
-        const {
-          ShaderMount,
-          neuroNoiseFragmentShader,
-          getShaderColorFromString,
-          ShaderFitOptions
-        } = mod;
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let isMobile = false;
+    let cols = 42;
+    let rows = 30;
+    const stepX = 1.15;
+    const stepZ = 1.25;
+    const zNear = 3.2;
 
-        if (!ShaderMount || !neuroNoiseFragmentShader || !getShaderColorFromString || !ShaderFitOptions) {
-          throw new Error("Missing expected exports from @paper-design/shaders@0.0.82");
+    let bufSX = new Float32Array(0);
+    let bufSY = new Float32Array(0);
+    let bufDepth = new Float32Array(0);
+    let bufHNorm = new Float32Array(0);
+    let bufScan = new Float32Array(0);
+    let bufCursor = new Float32Array(0);
+    let bufFade = new Float32Array(0);
+
+    let frames = 0;
+    let simTime = 0;
+    let lastTime = performance.now();
+    let lastScrollY = window.scrollY || 0;
+    let lastAutoScan = -3.0;
+    let lastScrollScan = -10;
+
+    let smoothYaw = 0;
+    let smoothPitch = 0.22;
+    let pointerNX = 0;
+    let pointerNY = 0.55;
+    let pointerActive = false;
+    let probeWX = 0;
+    let probeWZ = 14;
+
+    const scans = [];
+
+    const resize = () => {
+      width = Math.max(window.innerWidth, 320);
+      height = Math.max(window.innerHeight, 360);
+      isMobile = width < 768;
+      cols = isMobile ? 24 : 42;
+      rows = isMobile ? 24 : 30;
+      const count = cols * rows;
+      bufSX = new Float32Array(count);
+      bufSY = new Float32Array(count);
+      bufDepth = new Float32Array(count);
+      bufHNorm = new Float32Array(count);
+      bufScan = new Float32Array(count);
+      bufCursor = new Float32Array(count);
+      bufFade = new Float32Array(count);
+
+      dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const spawnScan = (wx, wz) => {
+      if (scans.length >= 4) scans.shift();
+      scans.push({ wx, wz, age: 0, life: 3.2, maxR: 36 });
+    };
+
+    const renderFrame = (dtSec) => {
+      frames += 1;
+      const scrollY = window.scrollY || 0;
+      const scrollDelta = scrollY - lastScrollY;
+      lastScrollY = scrollY;
+      const docMax = Math.max(1, document.documentElement.scrollHeight - height);
+      const scrollProgress = Math.max(0, Math.min(1, scrollY / docMax));
+
+      if (!isReducedMotion && dtSec > 0) {
+        simTime += dtSec;
+
+        // Periodic automatic 3D LiDAR laser sweep every 4.2s
+        const zTravelNow = scrollY * 0.014 + simTime * 0.55;
+        if (simTime - lastAutoScan >= 4.2) {
+          lastAutoScan = simTime;
+          spawnScan(0, zTravelNow + 14);
         }
 
-        const PALETTES = {
-          hero: {
-            mid: getShaderColorFromString("#10366E"),
-            front: getShaderColorFromString("#2D8CFF")
-          },
-          flagship: {
-            mid: getShaderColorFromString("#523F06"),
-            front: getShaderColorFromString("#D9AC00")
-          },
-          systems: {
-            mid: getShaderColorFromString("#0B4728"),
-            front: getShaderColorFromString("#22D36B")
-          },
-          timeline: {
-            mid: getShaderColorFromString("#123A70"),
-            front: getShaderColorFromString("#2D8CFF")
-          },
-          archive: {
-            mid: getShaderColorFromString("#4D171A"),
-            front: getShaderColorFromString("#DE3F36")
-          }
-        };
-
-        const curMid = [...PALETTES.hero.mid];
-        const curFront = [...PALETTES.hero.front];
-        let curOffX = 0;
-        let curOffY = 0;
-        let pointerNX = 0;
-        let pointerNY = 0;
-        let lastTime = performance.now();
-
-        const isMobile = window.innerWidth < 768;
-        const initialUniforms = {
-          u_colorFront: [...PALETTES.hero.front],
-          u_colorMid: [...PALETTES.hero.mid],
-          u_colorBack: getShaderColorFromString("#050608"),
-          u_brightness: 0.05,
-          u_contrast: 0.38,
-          u_fit: ShaderFitOptions.cover,
-          u_scale: isMobile ? 0.95 : 1.15,
-          u_rotation: 0,
-          u_originX: 0.5,
-          u_originY: 0.5,
-          u_offsetX: 0,
-          u_offsetY: 0,
-          u_worldWidth: 0,
-          u_worldHeight: 0
-        };
-
-        const mount = new ShaderMount(
-          host,
-          neuroNoiseFragmentShader,
-          initialUniforms,
-          undefined,
-          isReducedMotion ? 0 : 0.32,
-          12000,
-          Math.min(window.devicePixelRatio || 1, 1.5),
-          1920 * 1080
-        );
-
-        const elFlagship = document.getElementById("flagship");
-        const elSystems = document.getElementById("systems");
-        const elTimeline = document.getElementById("timeline");
-        const elArchive = document.getElementById("archive");
-
-        const computeTarget = () => {
-          const vh = Math.max(window.innerHeight, 360);
-          const midY = vh * 0.5;
-          const band = Math.max(160, vh * 0.28);
-
-          const topFlag = elFlagship ? elFlagship.getBoundingClientRect().top : vh * 2;
-          const topSys = elSystems ? elSystems.getBoundingClientRect().top : vh * 4;
-          const topTl = elTimeline ? elTimeline.getBoundingClientRect().top : vh * 6;
-          const topArch = elArchive ? elArchive.getBoundingClientRect().top : vh * 8;
-
-          const wFlag = smoothstep(-band, band, midY - topFlag);
-          const wSys = smoothstep(-band, band, midY - topSys);
-          const wTl = smoothstep(-band, band, midY - topTl);
-          const wArch = smoothstep(-band, band, midY - topArch);
-
-          const weights = {
-            hero: Math.max(0, 1 - wFlag),
-            flagship: Math.max(0, wFlag - wSys),
-            systems: Math.max(0, wSys - wTl),
-            timeline: Math.max(0, wTl - wArch),
-            archive: Math.max(0, wArch)
-          };
-
-          let sumW = 0;
-          const targetMid = [0, 0, 0, 0];
-          const targetFront = [0, 0, 0, 0];
-          let domKey = "hero";
-          let domW = -1;
-
-          Object.keys(weights).forEach((key) => {
-            const w = weights[key];
-            if (w > domW) {
-              domW = w;
-              domKey = key;
-            }
-            if (w <= 0) return;
-            sumW += w;
-            const p = PALETTES[key];
-            for (let c = 0; c < 4; c++) {
-              targetMid[c] += p.mid[c] * w;
-              targetFront[c] += p.front[c] * w;
-            }
-          });
-
-          if (sumW > 0) {
-            for (let c = 0; c < 4; c++) {
-              targetMid[c] /= sumW;
-              targetFront[c] /= sumW;
-            }
-          } else {
-            for (let c = 0; c < 4; c++) {
-              targetMid[c] = PALETTES.hero.mid[c];
-              targetFront[c] = PALETTES.hero.front[c];
-            }
-          }
-
-          activeSection = domKey;
-          const docMax = Math.max(1, document.documentElement.scrollHeight - vh);
-          const scrollProgress = Math.max(0, Math.min(1, (window.scrollY || 0) / docMax));
-
-          return {
-            targetMid,
-            targetFront,
-            targetOffX: finePointer && !isReducedMotion ? pointerNX * 0.06 : 0,
-            targetOffY: scrollProgress * 0.42 + (finePointer && !isReducedMotion ? pointerNY * 0.04 : 0)
-          };
-        };
-
-        const stepUniforms = (instant = false) => {
-          const now = performance.now();
-          const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-          lastTime = now;
-
-          const lerpF = instant ? 1 : Math.min(1, dt * 4.5);
-          const { targetMid, targetFront, targetOffX, targetOffY } = computeTarget();
-
-          let maxDelta = 0;
-          for (let c = 0; c < 4; c++) {
-            const dm = (targetMid[c] - curMid[c]) * lerpF;
-            const df = (targetFront[c] - curFront[c]) * lerpF;
-            curMid[c] += dm;
-            curFront[c] += df;
-            if (Math.abs(dm) > maxDelta) maxDelta = Math.abs(dm);
-            if (Math.abs(df) > maxDelta) maxDelta = Math.abs(df);
-          }
-
-          const dox = (targetOffX - curOffX) * lerpF;
-          const doy = (targetOffY - curOffY) * lerpF;
-          curOffX += dox;
-          curOffY += doy;
-          if (Math.abs(dox) > maxDelta) maxDelta = Math.abs(dox);
-          if (Math.abs(doy) > maxDelta) maxDelta = Math.abs(doy);
-
-          if (instant || maxDelta > 0.0005) {
-            mount.setUniformValues({
-              u_colorMid: [...curMid],
-              u_colorFront: [...curFront],
-              u_offsetX: curOffX,
-              u_offsetY: curOffY
-            });
-            updates += 1;
-          }
-        };
-
-        ready = true;
-        stepUniforms(true);
-
-        let resizeTimer = null;
-        window.addEventListener("resize", () => {
-          if (resizeTimer) clearTimeout(resizeTimer);
-          resizeTimer = setTimeout(() => {
-            mount.setUniformValues({
-              u_scale: window.innerWidth < 768 ? 0.95 : 1.15
-            });
-            updates += 1;
-            if (isReducedMotion) stepUniforms(true);
-          }, 160);
-        });
-
-        if (isReducedMotion) {
-          let queued = false;
-          window.addEventListener(
-            "scroll",
-            () => {
-              if (queued) return;
-              queued = true;
-              requestAnimationFrame(() => {
-                queued = false;
-                stepUniforms(true);
-              });
-            },
-            { passive: true }
-          );
-          return;
+        // Scroll-surge triggered scan ring (throttled)
+        if (Math.abs(scrollDelta) > 16 && simTime - lastScrollScan >= 0.65) {
+          lastScrollScan = simTime;
+          spawnScan(0, zTravelNow + 16);
         }
 
-        if (finePointer) {
-          window.addEventListener(
-            "pointermove",
-            (e) => {
-              const w = Math.max(window.innerWidth, 1);
-              const h = Math.max(window.innerHeight, 1);
-              pointerNX = (e.clientX / w) * 2 - 1;
-              pointerNY = (e.clientY / h) * 2 - 1;
-            },
-            { passive: true }
-          );
-          window.addEventListener("pointerleave", () => {
-            pointerNX = 0;
-            pointerNY = 0;
-          });
+        for (let i = scans.length - 1; i >= 0; i--) {
+          scans[i].age += dtSec;
+          if (scans[i].age >= scans[i].life) scans.splice(i, 1);
         }
-
-        const tick = () => {
-          if (document.hidden) {
-            lastTime = performance.now();
-            return;
-          }
-          stepUniforms(false);
-        };
-
-        if (gsapLib && gsapLib.ticker) {
-          gsapLib.ticker.add(tick);
-        } else {
-          const rafLoop = () => {
-            tick();
-            requestAnimationFrame(rafLoop);
-          };
-          requestAnimationFrame(rafLoop);
-        }
-      } catch (err) {
-        initError = err && err.message ? String(err.message) : String(err);
       }
-    })();
+
+      const zTravel = scrollY * 0.014 + (isReducedMotion ? 0 : simTime * 0.55);
+      const rowOffset = ((zTravel % stepZ) + stepZ) % stepZ;
+      const baseRowIdx = Math.floor(zTravel / stepZ);
+      const zFar = zNear + (rows - 1) * stepZ;
+
+      const targetYaw = finePointer && pointerActive && !isReducedMotion ? pointerNX * 0.14 : 0;
+      const targetPitch = (isMobile ? 0.21 : 0.23) + scrollProgress * 0.14;
+      const lerpF = dtSec > 0 ? Math.min(1, dtSec * 4.5) : 1;
+      smoothYaw += (targetYaw - smoothYaw) * lerpF;
+      smoothPitch += (targetPitch - smoothPitch) * lerpF;
+
+      // Update smoothed cursor probe in world terrain space
+      const targetProbeWX = pointerNX * ((cols - 1) * stepX * 0.44);
+      const targetProbeWZ = zTravel + zNear + (1 - Math.max(0.1, Math.min(0.95, pointerNY))) * (zFar - zNear) * 0.78;
+      probeWX += (targetProbeWX - probeWX) * lerpF;
+      probeWZ += (targetProbeWZ - probeWZ) * lerpF;
+
+      const cosY = Math.cos(smoothYaw);
+      const sinY = Math.sin(smoothYaw);
+      const cosP = Math.cos(smoothPitch);
+      const sinP = Math.sin(smoothPitch);
+
+      const camY = isMobile ? 5.6 : 5.4;
+      const focal = isMobile ? width * 1.12 : Math.min(width, height) * 1.08;
+      const horizonY = height * (isMobile ? 0.34 : 0.31);
+      const halfSpanX = ((cols - 1) * stepX) * 0.5;
+      const worldTime = isReducedMotion ? 0 : simTime;
+
+      // Pre-compute projected vertex buffers
+      for (let row = 0; row < rows; row++) {
+        const wzRel = zNear + row * stepZ - rowOffset;
+        const wz = (baseRowIdx + row) * stepZ + zNear;
+        const fadeFar = 1 - smoothstep(zFar * 0.56, zFar * 0.98, wzRel);
+        const fadeNear = smoothstep(zNear * 0.65, zNear * 1.65, wzRel);
+        const fade = fadeFar * fadeNear;
+
+        for (let col = 0; col < cols; col++) {
+          const idx = row * cols + col;
+          const wx = col * stepX - halfSpanX;
+          let h = getElevation(wx, wz, worldTime);
+
+          // Expanding 3D LiDAR scan rings
+          let scanHit = 0;
+          for (let s = 0; s < scans.length; s++) {
+            const sc = scans[s];
+            const ringR = (sc.age / sc.life) * sc.maxR;
+            const d = Math.hypot(wx - sc.wx, wz - sc.wz);
+            const band = Math.abs(d - ringR);
+            if (band < 2.1) {
+              const lifeFade = 1 - sc.age / sc.life;
+              const hit = (1 - band / 2.1) * lifeFade;
+              if (hit > scanHit) scanHit = hit;
+            }
+          }
+
+          // Interactive desktop cursor Gaussian 3D terrain uplift
+          let cursorHit = 0;
+          if (finePointer && pointerActive && !isReducedMotion) {
+            const cdx = wx - probeWX;
+            const cdz = wz - probeWZ;
+            const cDistSq = cdx * cdx + cdz * cdz;
+            if (cDistSq < 5.8 * 5.8) {
+              const gauss = Math.exp(-cDistSq / (2 * 2.5 * 2.5));
+              h += 0.85 * gauss;
+              cursorHit = gauss;
+            }
+          }
+
+          const dy = camY - h;
+          const rx = wx * cosY - wzRel * sinY;
+          const rz1 = wx * sinY + wzRel * cosY;
+          const ry = dy * cosP - rz1 * sinP;
+          const pz = dy * sinP + rz1 * cosP;
+
+          if (pz <= 0.4) {
+            bufDepth[idx] = -1;
+            continue;
+          }
+
+          bufSX[idx] = width * 0.5 + (rx / pz) * focal;
+          bufSY[idx] = horizonY + (ry / pz) * focal;
+          bufDepth[idx] = pz;
+          bufHNorm[idx] = Math.max(0, Math.min(1, (h + 2.8) / 5.6));
+          bufScan[idx] = scanHit;
+          bufCursor[idx] = cursorHit;
+          bufFade[idx] = fade;
+        }
+      }
+
+      ctx.clearRect(0, 0, width, height);
+
+      // Subtle atmospheric horizon glow behind the ridge skyline
+      const skyGrad = ctx.createRadialGradient(
+        width * 0.5, horizonY + height * 0.08, 20,
+        width * 0.5, horizonY + height * 0.14, width * 0.65
+      );
+      skyGrad.addColorStop(0, "rgba(45, 140, 255, 0.075)");
+      skyGrad.addColorStop(0.55, "rgba(34, 211, 107, 0.025)");
+      skyGrad.addColorStop(1, "rgba(5, 6, 8, 0)");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Pass 1: Back-to-front topographic contour wireframe ribbons
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+
+      // Horizontal ridge contours
+      for (let row = rows - 1; row >= 0; row--) {
+        for (let col = 0; col < cols - 1; col++) {
+          const i0 = row * cols + col;
+          const i1 = i0 + 1;
+          if (bufDepth[i0] <= 0 || bufDepth[i1] <= 0) continue;
+          const fade = (bufFade[i0] + bufFade[i1]) * 0.5;
+          if (fade < 0.02) continue;
+
+          const hNorm = (bufHNorm[i0] + bufHNorm[i1]) * 0.5;
+          const energy = Math.max(
+            (bufScan[i0] + bufScan[i1]) * 0.5,
+            (bufCursor[i0] + bufCursor[i1]) * 0.5
+          );
+          const rgb = COLOR_LUT[Math.round(hNorm * 64)];
+          const alpha = Math.min(0.9, fade * (0.15 + hNorm * 0.15 + energy * 0.62));
+
+          ctx.beginPath();
+          ctx.moveTo(bufSX[i0], bufSY[i0]);
+          ctx.lineTo(bufSX[i1], bufSY[i1]);
+          ctx.strokeStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = energy > 0.12 ? 1.55 : 0.95;
+          ctx.stroke();
+        }
+      }
+
+      // Subtle longitudinal grid lines (every 2nd column on desktop)
+      const colStep = isMobile ? 2 : 2;
+      for (let col = 0; col < cols; col += colStep) {
+        for (let row = rows - 1; row > 0; row--) {
+          const i0 = row * cols + col;
+          const i1 = (row - 1) * cols + col;
+          if (bufDepth[i0] <= 0 || bufDepth[i1] <= 0) continue;
+          const fade = (bufFade[i0] + bufFade[i1]) * 0.5;
+          if (fade < 0.03) continue;
+
+          const hNorm = (bufHNorm[i0] + bufHNorm[i1]) * 0.5;
+          const energy = Math.max(
+            (bufScan[i0] + bufScan[i1]) * 0.5,
+            (bufCursor[i0] + bufCursor[i1]) * 0.5
+          );
+          const rgb = COLOR_LUT[Math.round(hNorm * 64)];
+          const alpha = Math.min(0.75, fade * (0.075 + hNorm * 0.075 + energy * 0.45));
+
+          ctx.beginPath();
+          ctx.moveTo(bufSX[i0], bufSY[i0]);
+          ctx.lineTo(bufSX[i1], bufSY[i1]);
+          ctx.strokeStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = energy > 0.16 ? 1.25 : 0.75;
+          ctx.stroke();
+        }
+      }
+
+      // Pass 2: 3D LiDAR point-cloud returns
+      for (let row = rows - 1; row >= 0; row--) {
+        for (let col = 0; col < cols; col++) {
+          const idx = row * cols + col;
+          const pz = bufDepth[idx];
+          if (pz <= 0) continue;
+          const fade = bufFade[idx];
+          if (fade < 0.04) continue;
+          const sx = bufSX[idx];
+          const sy = bufSY[idx];
+          if (sx < -16 || sx > width + 16 || sy < -16 || sy > height + 16) continue;
+
+          const hNorm = bufHNorm[idx];
+          const energy = Math.max(bufScan[idx], bufCursor[idx]);
+          const rgb = COLOR_LUT[Math.round(hNorm * 64)];
+          const baseR = Math.max(0.95, Math.min(2.35, (focal / pz) * 0.022));
+          const r = baseR + energy * 1.1;
+          const alpha = Math.min(0.96, fade * (0.32 + hNorm * 0.34 + energy * 0.56));
+
+          if (energy > 0.08) {
+            ctx.beginPath();
+            ctx.arc(sx, sy, r * 2.35, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${(alpha * 0.22).toFixed(3)})`;
+            ctx.fill();
+          }
+
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha.toFixed(3)})`;
+          ctx.fill();
+        }
+      }
+    };
+
+    resize();
+    spawnScan(0, 14);
+    renderFrame(0);
+
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        resize();
+        if (isReducedMotion) renderFrame(0);
+      }, 160);
+    });
+
+    if (!isReducedMotion) {
+      if (finePointer) {
+        window.addEventListener(
+          "pointermove",
+          (e) => {
+            pointerNX = (e.clientX / Math.max(width, 1)) * 2 - 1;
+            pointerNY = e.clientY / Math.max(height, 1);
+            pointerActive = true;
+          },
+          { passive: true }
+        );
+        window.addEventListener("pointerleave", () => {
+          pointerActive = false;
+        });
+      }
+
+      window.addEventListener(
+        "pointerdown",
+        (e) => {
+          const zTravelNow = (window.scrollY || 0) * 0.014 + simTime * 0.55;
+          const nx = typeof e.clientX === "number" ? (e.clientX / Math.max(width, 1)) * 2 - 1 : 0;
+          const ny = typeof e.clientY === "number" ? e.clientY / Math.max(height, 1) : 0.55;
+          const wx = nx * ((cols - 1) * stepX * 0.44);
+          const wz = zTravelNow + zNear + (1 - Math.max(0.1, Math.min(0.95, ny))) * ((rows - 1) * stepZ) * 0.78;
+          spawnScan(wx, wz);
+        },
+        { passive: true }
+      );
+    }
+
+    window.__BG_LIDAR__ = {
+      getStats: () => ({
+        mode: "lidar",
+        cols,
+        rows,
+        frames,
+        activeScans: scans.length,
+        width,
+        height
+      })
+    };
+
+    if (isReducedMotion) return;
+
+    const tick = () => {
+      if (document.hidden) {
+        lastTime = performance.now();
+        return;
+      }
+      const now = performance.now();
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+      renderFrame(dt);
+    };
+
+    if (gsapLib && gsapLib.ticker) {
+      gsapLib.ticker.add(tick);
+    } else {
+      const rafLoop = () => {
+        tick();
+        requestAnimationFrame(rafLoop);
+      };
+      requestAnimationFrame(rafLoop);
+    }
   };
 
   /* ------------------------------------------------------------------------
@@ -347,7 +476,7 @@
   };
 
   const setStaticFinishedState = () => {
-    initPaperShaderBackground(true, null);
+    initBackgroundLidar(true, null);
     syncTimelineGradient();
     window.addEventListener("load", syncTimelineGradient);
     let staticTlResizeTimer = null;
@@ -584,8 +713,8 @@
       Lenis: typeof LenisLib === "function"
     };
 
-    // Start GPU WebGL background (@paper-design/shaders NeuroNoise)
-    initPaperShaderBackground(false, gsapLib);
+    // Start Live 3D LiDAR topographic wireframe terrain mesh
+    initBackgroundLidar(false, gsapLib);
 
     // ----------------------------------------------------------------------
     // 0. Lenis Smooth Scroll synced to GSAP Ticker & ScrollTrigger

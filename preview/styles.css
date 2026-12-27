@@ -91,14 +91,6 @@ button {
   z-index: 0;
   pointer-events: none;
   display: block;
-  overflow: hidden;
-  opacity: 0.58;
-}
-
-.bg-circuit-canvas canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
 }
 
 main,
@@ -657,9 +649,13 @@ button:hover .arrow-shift {
   margin-block: auto;
   padding-block: var(--space-6);
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
-  align-items: end;
-  gap: var(--space-8);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.hero-primary {
+  max-width: 720px;
 }
 
 .hero-kicker {
@@ -2739,10 +2735,6 @@ button:hover .arrow-shift {
 @media (max-width: 767px) {
   :root {
     --nav-height: 56px;
-  }
-
-  .bg-circuit-canvas {
-    opacity: 0.54;
   }
 
   .site-header {
