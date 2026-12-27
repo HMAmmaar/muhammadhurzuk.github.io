@@ -11,7 +11,7 @@ const FEATURED_SYSTEMS = [
     category: "robotics",
     domains: ["robotics", "simulation"],
     channel: "blue",
-    pos: { x: 18, y: 19 },
+    pos: { x: 18, y: 21 },
     links: ["02", "05", "04"],
     domain: "Autonomous Fleet · MuJoCo 4.0",
     title: "Highams Park Autonomous Spot Fleet (ECO SWARM)",
@@ -19,7 +19,7 @@ const FEATURED_SYSTEMS = [
       "Architected a 1:1 3D MuJoCo 4.0 park simulation for UCL AgentVerse 2026 coordinating five Spot robots to locate, grasp, and sort litter autonomously. Engineered the multi-robot task allocation, vision-language inference pipeline, and live radar dashboard.",
     metrics: [
       { k: "Terrain", v: "630 × 1004 m" },
-      { k: "Fleet", v: "5 robots · 15 m" },
+      { k: "Fleet", v: "5 robots · 15m" },
       { k: "Telemetry", v: "15 Hz ZMQ" }
     ],
     stack: ["Python", "MuJoCo 4.0", "Modal GPU", "PaliGemma-3B", "FastAPI", "ZeroMQ"],
@@ -38,7 +38,7 @@ const FEATURED_SYSTEMS = [
     category: "robotics",
     domains: ["simulation", "robotics"],
     channel: "yellow",
-    pos: { x: 50, y: 19 },
+    pos: { x: 50, y: 21 },
     links: ["01", "03"],
     domain: "Open-Source Physics Plugin · MuJoCo",
     title: "granular_mujoco: 3D Granular & RFT Simulator",
@@ -64,7 +64,7 @@ const FEATURED_SYSTEMS = [
     category: "hardware",
     domains: ["cad"],
     channel: "yellow",
-    pos: { x: 82, y: 19 },
+    pos: { x: 82, y: 21 },
     links: ["03", "07"],
     domain: "Mechanical CAD · Onshape Assembly",
     title: "F1 Car CAD: Aerodynamic Chassis & Wings",
@@ -192,6 +192,8 @@ const FEATURED_SYSTEMS = [
 
 const REPOSITORY_INDEX = [
   {
+    key: "burrowing-robot-cad",
+    channel: "yellow",
     year: "2026",
     category: "hardware",
     name: "burrowing-robot-cad",
@@ -199,9 +201,16 @@ const REPOSITORY_INDEX = [
       "Complete v6.1 CAD & fabrication package for UCL COMP0205: 25 STL parts, Bambu Lab .3mf plates, laser-cut DXF profiles, Fusion 360 Python scripts, and assembly manual.",
     domain: "Mechanical CAD / v6.1",
     stack: "Fusion 360 · Python · STL · DXF",
-    url: "https://github.com/HMAmmaar/burrowing-robot-cad"
+    url: "https://github.com/HMAmmaar/burrowing-robot-cad",
+    media: {
+      type: "video",
+      src: "../assets/burrower-v6-1-working.webm",
+      poster: "../assets/burrower-v6-1-cad.png"
+    }
   },
   {
+    key: "granular_mujoco",
+    channel: "yellow",
     year: "2026",
     category: "robotics",
     name: "granular_mujoco (mujoco_sand_sim)",
@@ -209,9 +218,15 @@ const REPOSITORY_INDEX = [
       "Open-source 3D Resistive Force Theory (RFT) & KKT granular soil physics plugin for MuJoCo, validated across 5 benchmarks and 22 burrowing iterations.",
     domain: "Terramechanics / Sim",
     stack: "Python · MuJoCo · NumPy · Pytest",
-    url: "https://github.com/HMAmmaar/mujoco_sand_sim"
+    url: "https://github.com/HMAmmaar/mujoco_sand_sim",
+    media: {
+      type: "video",
+      src: "../assets/granular-mujoco-sim.webm"
+    }
   },
   {
+    key: "spot-fleet",
+    channel: "blue",
     year: "2026",
     category: "robotics",
     name: "Spot-Litter-Picking-Robot",
@@ -219,9 +234,16 @@ const REPOSITORY_INDEX = [
       "Autonomous 5-robot Boston Dynamics Spot park-cleaning fleet in a 1:1 MuJoCo 4.0 Highams Park digital twin built for UCL AgentVerse 2026.",
     domain: "Legged Robotics / VLM",
     stack: "Python · MuJoCo · Modal · FastAPI · ZMQ",
-    url: "https://github.com/HMAmmaar/Spot-Litter-Picking-Robot"
+    url: "https://github.com/HMAmmaar/Spot-Litter-Picking-Robot",
+    media: {
+      type: "video",
+      src: "../assets/spot-fleet-mujoco.webm",
+      poster: "../assets/spot-fleet-mujoco.png"
+    }
   },
   {
+    key: "karting-line-solver",
+    channel: "green",
     year: "2026",
     category: "algorithms",
     name: "Karting Track Racing Line Solver (karting-track-line-solver)",
@@ -230,9 +252,15 @@ const REPOSITORY_INDEX = [
       "3D geometry & CasADi 3.8.2 / IPOPT minimum-lap-time racing line optimizer (N = 416 nodes, 3.5 m mezzanine ramps, 42.18 s warm lap) for TeamSport Docklands.",
     domain: "Optimal Control / OCP",
     stack: "Python · CasADi · IPOPT · NumPy · Node.js",
-    url: "https://github.com/HMAmmaar/karting-track-line-solver"
+    url: "https://github.com/HMAmmaar/karting-track-line-solver",
+    media: {
+      type: "video",
+      src: "../assets/karting-line-solver.webm"
+    }
   },
   {
+    key: "relic-rush",
+    channel: "red",
     year: "2026",
     category: "algorithms",
     name: "Relic Rush",
@@ -240,9 +268,15 @@ const REPOSITORY_INDEX = [
       "Fog-aware C11 terminal engine comparing BFS, Dijkstra, and trap-weighted A* against human players in ncurses.",
     domain: "Algorithms / C11",
     stack: "C11 · ncurses · GCC · Make",
-    url: "https://github.com/HMAmmaar/Relic-Rush-Assesment-5"
+    url: "https://github.com/HMAmmaar/Relic-Rush-Assesment-5",
+    media: {
+      type: "video",
+      src: "../assets/relic-rush-gameplay.webm"
+    }
   },
   {
+    key: "allergenscan",
+    channel: "red",
     year: "2026",
     category: "software",
     name: "Allergen Scan (allergenscan)",
@@ -251,9 +285,12 @@ const REPOSITORY_INDEX = [
       "Mobile-first, evidence-based allergen and halal menu verification aid with modular TypeScript architecture.",
     domain: "Applied Software",
     stack: "TypeScript · Next.js · Vitest",
-    url: "https://github.com/HMAmmaar/allergenscan"
+    url: "https://github.com/HMAmmaar/allergenscan",
+    media: null
   },
   {
+    key: "buildscout",
+    channel: "red",
     year: "2026",
     category: "software",
     name: "BuildScout",
@@ -261,9 +298,12 @@ const REPOSITORY_INDEX = [
       "Built at UCL Build Night (UCL AI Society × TinyFish): live-web engineering project discovery and personalized build-path generator.",
     domain: "AI Tooling / Hackathon",
     stack: "JavaScript · TinyFish · GitHub Analysis",
-    url: "https://github.com/HMAmmaar/BuildScout"
+    url: "https://github.com/HMAmmaar/BuildScout",
+    media: null
   },
   {
+    key: "cad-projects",
+    channel: "yellow",
     year: "2026",
     category: "hardware",
     name: "CAD-projects",
@@ -271,9 +311,15 @@ const REPOSITORY_INDEX = [
       "Mechanical CAD assemblies and fabrication-ready DXF engineering drawings for the Onshape F1 Car and Holonomic X-Drive robot.",
     domain: "Mechanical CAD",
     stack: "Onshape · STL · DXF",
-    url: "https://github.com/HMAmmaar/CAD-projects"
+    url: "https://github.com/HMAmmaar/CAD-projects",
+    media: {
+      type: "image",
+      src: "../assets/f1-car-cad.png"
+    }
   },
   {
+    key: "f1-simulator",
+    channel: "green",
     year: "2026",
     category: "algorithms",
     name: "Python-F1-Car-Simulator-",
@@ -281,9 +327,15 @@ const REPOSITORY_INDEX = [
       "Five-iteration Pygame racing simulator featuring AI opponent pathing, boundary collision handling, lap telemetry, and leaderboards.",
     domain: "Simulation / Python",
     stack: "Python · Pygame",
-    url: "https://github.com/HMAmmaar/Python-F1-Car-Simulator-"
+    url: "https://github.com/HMAmmaar/Python-F1-Car-Simulator-",
+    media: {
+      type: "video",
+      src: "../assets/f1-simulator-gameplay.webm"
+    }
   },
   {
+    key: "x-drive",
+    channel: "blue",
     year: "2025",
     category: "robotics",
     name: "Science-Fair-2025",
@@ -291,7 +343,11 @@ const REPOSITORY_INDEX = [
       "Science Fair 2025 holonomic X-Drive robotics hardware & Python control codebase.",
     domain: "Holonomic Robotics",
     stack: "Python · VEX V5 · X-Drive",
-    url: "https://github.com/HMAmmaar/Science-Fair-2025"
+    url: "https://github.com/HMAmmaar/Science-Fair-2025",
+    media: {
+      type: "video",
+      src: "../assets/x-drive-robot.webm"
+    }
   }
 ];
 
@@ -307,21 +363,51 @@ if (typeof window !== "undefined") {
 
   document.addEventListener("DOMContentLoaded", () => {
     // ======================================================================
-    // 1. Archive Table Domain Filter (clean 10-row list at bottom)
+    // 1. Archive Table Domain Filter (clean 10-row list with GSAP Flip)
     // ======================================================================
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const archiveButtons = document.querySelectorAll(".archive-controls .filter-btn[data-filter]");
-    const archiveRows = document.querySelectorAll("#archive-list .archive-row");
+    const archiveRows = Array.from(document.querySelectorAll("#archive-list .archive-row"));
     if (archiveButtons.length && archiveRows.length) {
       archiveButtons.forEach((btn) => {
         btn.addEventListener("click", () => {
           const filter = btn.dataset.filter || "all";
           archiveButtons.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          const FlipLib = window.Flip;
+          const gsapLib = window.gsap;
+          const state = FlipLib && !prefersReducedMotion ? FlipLib.getState(archiveRows) : null;
+
           archiveRows.forEach((row) => {
             const matches = filter === "all" || row.dataset.category === filter;
             row.classList.toggle("is-hidden", !matches);
           });
-          if (window.ScrollTrigger && typeof window.ScrollTrigger.refresh === "function") {
-            window.ScrollTrigger.refresh();
+
+          if (FlipLib && state && gsapLib) {
+            FlipLib.from(state, {
+              duration: 0.42,
+              ease: "power2.inOut",
+              stagger: 0.02,
+              prune: true,
+              onEnter: (els) =>
+                gsapLib.fromTo(
+                  els,
+                  { opacity: 0, y: 10 },
+                  { opacity: 1, y: 0, duration: 0.34, ease: "power2.out", clearProps: "transform,opacity" }
+                ),
+              onLeave: (els) =>
+                gsapLib.to(els, { opacity: 0, y: -8, duration: 0.22 }),
+              onComplete: () => {
+                if (window.ScrollTrigger && typeof window.ScrollTrigger.refresh === "function") {
+                  window.ScrollTrigger.refresh();
+                }
+                window.__LENIS__?.resize?.();
+              }
+            });
+          } else {
+            if (window.ScrollTrigger && typeof window.ScrollTrigger.refresh === "function") {
+              window.ScrollTrigger.refresh();
+            }
+            window.__LENIS__?.resize?.();
           }
         });
       });
@@ -341,7 +427,6 @@ if (typeof window !== "undefined") {
 
     if (!mapCanvas || !nodesHost || !inspector) return;
 
-    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const finePointerQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
     const desktopLayoutQuery = window.matchMedia("(min-width: 960px)");
 
@@ -542,19 +627,12 @@ if (typeof window !== "undefined") {
         }
       });
 
-      if (window.gsap && desktopLayoutQuery.matches && !prefersReducedMotion) {
-        window.gsap.set(btn, { xPercent: -50, yPercent: -50 });
-      }
-
       btn.addEventListener("pointerenter", () => {
         hoveredId = sys.id;
         syncHighlights();
         if (finePointerQuery.matches && desktopLayoutQuery.matches) {
           if (window.gsap && !prefersReducedMotion) {
             window.gsap.to(btn, {
-              xPercent: -50,
-              yPercent: -50,
-              x: 0,
               y: -4,
               scale: 1.03,
               duration: 0.26,
@@ -581,9 +659,6 @@ if (typeof window !== "undefined") {
         syncHighlights();
         if (finePointerQuery.matches && desktopLayoutQuery.matches && window.gsap && !prefersReducedMotion) {
           window.gsap.to(btn, {
-            xPercent: -50,
-            yPercent: -50,
-            x: 0,
             y: 0,
             scale: 1,
             duration: 0.24,
@@ -598,14 +673,10 @@ if (typeof window !== "undefined") {
     });
 
     if (desktopLayoutQuery.addEventListener) {
-      desktopLayoutQuery.addEventListener("change", (ev) => {
+      desktopLayoutQuery.addEventListener("change", () => {
         if (!window.gsap) return;
         nodeEls.forEach((el) => {
-          if (ev.matches && !prefersReducedMotion) {
-            window.gsap.set(el, { xPercent: -50, yPercent: -50, x: 0, y: 0, scale: 1 });
-          } else {
-            window.gsap.set(el, { clearProps: "transform" });
-          }
+          window.gsap.set(el, { clearProps: "transform" });
         });
       });
     }
@@ -760,10 +831,10 @@ if (typeof window !== "undefined") {
       });
     });
 
-    // Map / Grid toggle inside #systems
+    // Grid / Map toggle inside #systems (smooth GSAP enter + video autoplay)
     viewButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
-        const mode = btn.dataset.systemsView || "map";
+        const mode = btn.dataset.systemsView || "grid";
         viewButtons.forEach((b) => {
           const active = b === btn;
           b.classList.toggle("is-active", active);
@@ -771,9 +842,26 @@ if (typeof window !== "undefined") {
         });
         if (mapShell) mapShell.hidden = mode !== "map";
         if (gridBoard) gridBoard.hidden = mode !== "grid";
+
+        const targetPanel = mode === "map" ? mapShell : gridBoard;
+        if (targetPanel) {
+          targetPanel.querySelectorAll("video").forEach((vid) => {
+            if (vid.readyState === 0) vid.load();
+            const p = vid.play();
+            if (p && typeof p.catch === "function") p.catch(() => {});
+          });
+          if (window.gsap && !prefersReducedMotion) {
+            window.gsap.fromTo(
+              targetPanel,
+              { opacity: 0, y: 12 },
+              { opacity: 1, y: 0, duration: 0.36, ease: "power3.out", clearProps: "transform,opacity" }
+            );
+          }
+        }
         if (window.ScrollTrigger && typeof window.ScrollTrigger.refresh === "function") {
           window.ScrollTrigger.refresh();
         }
+        window.__LENIS__?.resize?.();
       });
     });
 

@@ -29,6 +29,7 @@
     });
 
     // Ensure static filtering still works under reduced motion
+    const boardEl = document.getElementById("projects-board");
     const filterButtons = document.querySelectorAll("[data-board-filter]");
     const cards = Array.from(document.querySelectorAll("#projects-board .system-card"));
     filterButtons.forEach((btn) => {
@@ -43,8 +44,16 @@
           if (!show) {
             card.classList.remove("is-expanded");
             card.setAttribute("aria-expanded", "false");
+            const expandBtn = card.querySelector("[data-expand-toggle]");
+            if (expandBtn) {
+              expandBtn.textContent = "Expand +";
+              expandBtn.setAttribute("aria-expanded", "false");
+            }
           }
         });
+        if (boardEl) {
+          boardEl.classList.toggle("has-active", !!boardEl.querySelector(".system-card.is-expanded"));
+        }
       });
     });
 
@@ -57,7 +66,7 @@
           c.setAttribute("aria-expanded", "false");
           const btn = c.querySelector("[data-expand-toggle]");
           if (btn) {
-            btn.textContent = "Expand";
+            btn.textContent = "Expand +";
             btn.setAttribute("aria-expanded", "false");
           }
         });
@@ -66,9 +75,12 @@
           card.setAttribute("aria-expanded", "true");
           const btn = card.querySelector("[data-expand-toggle]");
           if (btn) {
-            btn.textContent = "Close";
+            btn.textContent = "Close −";
             btn.setAttribute("aria-expanded", "true");
           }
+        }
+        if (boardEl) {
+          boardEl.classList.toggle("has-active", willExpand);
         }
       });
     });
@@ -180,6 +192,40 @@
       });
       gsapLib.ticker.lagSmoothing(0);
     }
+    window.__LENIS__ = lenis;
+
+    // ----------------------------------------------------------------------
+    // 0b. Continuous 4-Channel Scroll Progress Rail + Active Nav Tracking
+    // ----------------------------------------------------------------------
+    const scrollBar = document.getElementById("scroll-progress-bar");
+    if (scrollBar) {
+      gsapLib.fromTo(
+        scrollBar,
+        { scaleX: 0 },
+        {
+          scaleX: 1,
+          ease: "none",
+          scrollTrigger: {
+            trigger: document.documentElement,
+            start: "top top",
+            end: "bottom bottom",
+            scrub: 0.15
+          }
+        }
+      );
+    }
+
+    const navLinks = gsapLib.utils.toArray('.nav-link[href^="#"]');
+    navLinks.forEach((link) => {
+      const target = document.querySelector(link.getAttribute("href"));
+      if (!target) return;
+      ScrollTriggerLib.create({
+        trigger: target,
+        start: "top 45%",
+        end: "bottom 45%",
+        toggleClass: { targets: link, className: "is-active" }
+      });
+    });
 
     // Smooth internal anchor navigation via Lenis
     document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
@@ -499,6 +545,21 @@
 
       mmFlagship.add("(max-width: 767px)", () => {
         gsapLib.fromTo(
+          flagshipFrame,
+          { clipPath: "inset(0% 5% 0% 5% round 6px)" },
+          {
+            clipPath: "inset(0% 0% 0% 0% round 2px)",
+            ease: "none",
+            scrollTrigger: {
+              trigger: flagshipStage,
+              start: "top 92%",
+              end: "top 38%",
+              scrub: 0.65
+            }
+          }
+        );
+
+        gsapLib.fromTo(
           flagshipImg,
           { scale: 1.06 },
           {
@@ -512,6 +573,25 @@
             }
           }
         );
+      });
+    }
+
+    // Smooth open reveal for flagship Engineering Notes drawer
+    const engNotes = document.querySelector(".eng-notes");
+    if (engNotes) {
+      engNotes.addEventListener("toggle", () => {
+        if (engNotes.open) {
+          const grid = engNotes.querySelector(".eng-notes-grid");
+          if (grid) {
+            gsapLib.fromTo(
+              grid,
+              { opacity: 0, y: -8 },
+              { opacity: 1, y: 0, duration: 0.34, ease: "power2.out", clearProps: "transform,opacity" }
+            );
+          }
+        }
+        ScrollTriggerLib.refresh();
+        if (lenis) lenis.resize();
       });
     }
 
@@ -530,7 +610,7 @@
         card.setAttribute("aria-expanded", String(expanded));
         const toggleBtn = card.querySelector("[data-expand-toggle]");
         if (toggleBtn) {
-          toggleBtn.textContent = expanded ? "Close" : "Expand";
+          toggleBtn.textContent = expanded ? "Close −" : "Expand +";
           toggleBtn.setAttribute("aria-expanded", String(expanded));
         }
       };
@@ -593,6 +673,8 @@
             b.setAttribute("aria-pressed", String(b === btn))
           );
 
+          // Reset active tilt/proximity transforms so Flip measures clean rects
+          gsapLib.set(systemCards, { rotationX: 0, rotationY: 0, scaleX: 1, scaleY: 1 });
           const state = FlipLib ? FlipLib.getState(systemCards) : null;
 
           systemCards.forEach((card) => {
@@ -607,11 +689,13 @@
               ensureCardVideoPlaying(card);
             }
           });
+          board.classList.toggle("has-active", !!board.querySelector(".system-card.is-expanded:not(.is-hidden)"));
 
           if (FlipLib && state) {
             FlipLib.from(state, {
-              duration: 0.52,
-              ease: "power2.inOut",
+              duration: 0.56,
+              ease: "power3.inOut",
+              absolute: ".system-card",
               scale: true,
               stagger: 0.03,
               prune: true,
@@ -630,42 +714,92 @@
                   }
                 });
                 ScrollTriggerLib.refresh();
+                if (lenis) lenis.resize();
               }
             });
           } else {
             ScrollTriggerLib.refresh();
+            if (lenis) lenis.resize();
           }
         });
       });
 
-      // Click-to-focus Flip expansion (swaps cleanly when clicking another)
+      // Click-to-focus Flip grow/shrink (swaps cleanly when clicking another)
       const toggleExpandCard = (card) => {
         const visibleCards = systemCards.filter((c) => !c.classList.contains("is-hidden"));
         const willExpand = !card.classList.contains("is-expanded");
-        const state = FlipLib ? FlipLib.getState(visibleCards) : null;
+
+        // Clear tilt & proximity scale before measuring Flip state
+        gsapLib.set(visibleCards, { rotationX: 0, rotationY: 0, scaleX: 1, scaleY: 1 });
+        const flipTargets = [
+          ...visibleCards,
+          ...visibleCards.map((c) => c.querySelector(".system-media-frame")).filter(Boolean)
+        ];
+        const state = FlipLib ? FlipLib.getState(flipTargets, { props: "opacity" }) : null;
 
         visibleCards.forEach((c) => {
           setCardExpandedUI(c, c === card ? willExpand : false);
         });
+        board.classList.toggle("has-active", willExpand);
 
-        if (willExpand) ensureCardVideoPlaying(card);
+        if (willExpand) {
+          ensureCardVideoPlaying(card);
+        }
 
         if (FlipLib && state) {
           FlipLib.from(state, {
-            duration: 0.5,
-            ease: "power3.out",
+            duration: 0.62,
+            ease: "power3.inOut",
+            absolute: ".system-card",
             nested: true,
+            scale: true,
             prune: true,
             onComplete: () => {
               ScrollTriggerLib.refresh();
+              if (lenis) lenis.resize();
             }
           });
         } else {
           ScrollTriggerLib.refresh();
+          if (lenis) lenis.resize();
+        }
+
+        if (willExpand) {
+          const stackPills = card.querySelectorAll(".system-card-stack .spec-pill");
+          if (stackPills.length) {
+            gsapLib.fromTo(
+              stackPills,
+              { opacity: 0, y: 6 },
+              {
+                opacity: 1,
+                y: 0,
+                duration: 0.28,
+                delay: 0.16,
+                stagger: 0.03,
+                ease: "power2.out",
+                clearProps: "transform,opacity"
+              }
+            );
+          }
+
+          requestAnimationFrame(() => {
+            const rect = card.getBoundingClientRect();
+            if (rect.top < 84 || rect.top > window.innerHeight * 0.72) {
+              if (lenis) {
+                lenis.scrollTo(card, { offset: -96, duration: 0.55 });
+              } else {
+                card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              }
+            }
+          });
         }
       };
 
       systemCards.forEach((card) => {
+        if (finePointer) {
+          card.addEventListener("pointerenter", () => ensureCardVideoPlaying(card));
+        }
+
         card.addEventListener("click", (e) => {
           // Never hijack direct repository links
           if (e.target.closest("a")) return;
@@ -713,12 +847,19 @@
       );
 
       timelineItems.forEach((item) => {
+        gsapLib.set(item, { opacity: 0.38, x: 18 });
         ScrollTriggerLib.create({
           trigger: item,
-          start: "top 68%",
+          start: "top 72%",
           end: "bottom top",
-          onEnter: () => item.classList.add("is-active"),
-          onLeaveBack: () => item.classList.remove("is-active")
+          onEnter: () => {
+            item.classList.add("is-active");
+            gsapLib.to(item, { opacity: 1, x: 0, duration: 0.52, ease: "power3.out", overwrite: "auto" });
+          },
+          onLeaveBack: () => {
+            item.classList.remove("is-active");
+            gsapLib.to(item, { opacity: 0.38, x: 18, duration: 0.36, ease: "power2.out", overwrite: "auto" });
+          }
         });
       });
     }
@@ -978,7 +1119,7 @@
     });
 
     // ----------------------------------------------------------------------
-    // 7. DrawSVG Scroll-Triggered PCB Trace Reveals
+    // 7. Scrubbed DrawSVG Scroll-Triggered PCB Trace Reveals
     // ----------------------------------------------------------------------
     document.querySelectorAll(".pcb-trace-divider").forEach((divider) => {
       const paths = divider.querySelectorAll(".pcb-trace-path");
@@ -999,25 +1140,25 @@
       const tl = gsapLib.timeline({
         scrollTrigger: {
           trigger: divider,
-          start: "top 92%",
-          end: "bottom 6%",
-          toggleActions: "restart none restart reset"
+          start: "top 95%",
+          end: "top 30%",
+          scrub: 0.55
         }
       });
 
       if (DrawSVGPluginLib) {
         tl.to(paths, {
           drawSVG: "0% 100%",
-          duration: 1.05,
+          duration: 1,
           stagger: 0.08,
-          ease: "power2.inOut"
+          ease: "none"
         });
       } else {
         tl.to(paths, {
           strokeDashoffset: 0,
-          duration: 1.05,
+          duration: 1,
           stagger: 0.08,
-          ease: "power2.inOut"
+          ease: "none"
         });
       }
 
@@ -1027,13 +1168,124 @@
           {
             opacity: 1,
             scale: 1,
-            duration: 0.35,
-            stagger: 0.06,
+            duration: 0.25,
+            stagger: 0.05,
             ease: "back.out(2.2)"
           },
-          "-=0.55"
+          "-=0.25"
         );
       }
+    });
+
+    // ----------------------------------------------------------------------
+    // 7b. Masked SplitText Section Headings + Scrubbed Reading Highlight
+    // ----------------------------------------------------------------------
+    document.querySelectorAll(".section-title, .footer-headline").forEach((heading) => {
+      if (!SplitTextLib) return;
+      try {
+        const split = SplitTextLib.create(heading, {
+          type: "words",
+          wordsClass: "split-word"
+        });
+        if (!split.words || !split.words.length) return;
+        split.words.forEach((w) => {
+          if (w.parentElement && w.parentElement.classList.contains("split-word-mask")) return;
+          const mask = document.createElement("span");
+          mask.className = "split-word-mask";
+          w.parentNode.insertBefore(mask, w);
+          mask.appendChild(w);
+        });
+        gsapLib.fromTo(
+          split.words,
+          { yPercent: 110, opacity: 0 },
+          {
+            yPercent: 0,
+            opacity: 1,
+            duration: 0.68,
+            stagger: 0.04,
+            ease: "power3.out",
+            scrollTrigger: {
+              trigger: heading,
+              start: "top 88%",
+              toggleActions: "play none none reverse"
+            }
+          }
+        );
+      } catch {
+        // Keep heading visible if SplitText rejects nested markup
+      }
+    });
+
+    document.querySelectorAll(".flagship-summary, .timeline-aside-note").forEach((para) => {
+      if (!SplitTextLib) return;
+      try {
+        const split = SplitTextLib.create(para, {
+          type: "words",
+          wordsClass: "read-word"
+        });
+        if (!split.words || !split.words.length) return;
+        gsapLib.fromTo(
+          split.words,
+          { opacity: 0.26 },
+          {
+            opacity: 1,
+            stagger: 0.06,
+            ease: "none",
+            scrollTrigger: {
+              trigger: para,
+              start: "top 88%",
+              end: "top 46%",
+              scrub: 0.45
+            }
+          }
+        );
+      } catch {
+        // Keep copy readable if SplitText fails
+      }
+    });
+
+    // ----------------------------------------------------------------------
+    // 7c. Velocity Skew + Subtle Desktop Scrubbed Parallax Depth
+    // ----------------------------------------------------------------------
+    const skewTargets = gsapLib.utils.toArray(".flagship-expand-frame, .timeline-list, .stack-grid");
+    if (skewTargets.length) {
+      const skewSetters = skewTargets.map((el) =>
+        gsapLib.quickTo(el, "skewY", { duration: 0.4, ease: "power3.out" })
+      );
+      let skewResetTimer = null;
+      ScrollTriggerLib.create({
+        onUpdate: (self) => {
+          const skew = gsapLib.utils.clamp(-2.4, 2.4, self.getVelocity() / -520);
+          skewSetters.forEach((fn) => fn(skew));
+          if (skewResetTimer) clearTimeout(skewResetTimer);
+          skewResetTimer = setTimeout(() => {
+            skewSetters.forEach((fn) => fn(0));
+          }, 120);
+        }
+      });
+    }
+
+    const mmDepth = gsapLib.matchMedia();
+    mmDepth.add("(min-width: 1024px)", () => {
+      const parallaxSpecs = [
+        { sel: ".hero-dossier", from: 0, to: -26, trigger: ".hero", start: "top top", end: "bottom top" },
+        { sel: ".flagship-metrics-panel", from: 24, to: -18, trigger: ".flagship-details-grid", start: "top 90%", end: "bottom 20%" },
+        { sel: ".timeline-aside", from: 14, to: -14, trigger: "#timeline", start: "top 85%", end: "bottom 25%" }
+      ];
+      parallaxSpecs.forEach(({ sel, from, to, trigger, start, end }) => {
+        const el = document.querySelector(sel);
+        const trig = document.querySelector(trigger);
+        if (!el || !trig) return;
+        gsapLib.fromTo(
+          el,
+          { y: from },
+          {
+            y: to,
+            ease: "none",
+            scrollTrigger: { trigger: trig, start, end, scrub: 0.5 }
+          }
+        );
+      });
     });
 
     // ----------------------------------------------------------------------
@@ -1109,6 +1361,111 @@
 
       setupProximityScale(".stack-grid", ".stack-col", 1.028);
       setupProximityScale(".projects-board", ".system-card", 1.016);
+
+      // MacOS dock-style proximity scale on filter bars
+      const setupFilterDock = (barSelector) => {
+        const bar = document.querySelector(barSelector);
+        if (!bar) return;
+        const btns = gsapLib.utils.toArray(".filter-btn", bar);
+        if (!btns.length) return;
+        const scalers = btns.map((el) => ({
+          sx: gsapLib.quickTo(el, "scaleX", { duration: 0.24, ease: "power3.out" }),
+          sy: gsapLib.quickTo(el, "scaleY", { duration: 0.24, ease: "power3.out" })
+        }));
+        bar.addEventListener("pointermove", (e) => {
+          btns.forEach((el, idx) => {
+            const r = el.getBoundingClientRect();
+            const d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+            const t = Math.max(0, 1 - d / 140);
+            const s = 1 + t * 0.07;
+            scalers[idx].sx(s);
+            scalers[idx].sy(s);
+          });
+        });
+        bar.addEventListener("pointerleave", () => {
+          scalers.forEach(({ sx, sy }) => {
+            sx(1);
+            sy(1);
+          });
+        });
+      };
+      setupFilterDock(".projects-board-controls");
+      setupFilterDock(".archive-controls");
+
+      // Cursor-tracking live media preview for #archive-list (desktop fine pointer)
+      const previewEl = document.getElementById("archive-cursor-preview");
+      const archiveListEl = document.getElementById("archive-list");
+      const repoIndex = window.PORTFOLIO_DATA?.REPOSITORY_INDEX || [];
+      if (previewEl && archiveListEl && repoIndex.length && window.matchMedia("(min-width: 960px)").matches) {
+        const repoByKey = Object.fromEntries(repoIndex.map((r) => [r.key, r]));
+        const channelMap = {
+          blue: "#2D8CFF",
+          yellow: "#F5C400",
+          green: "#22D36B",
+          red: "#FF3B30"
+        };
+        const moveX = gsapLib.quickTo(previewEl, "x", { duration: 0.28, ease: "power3.out" });
+        const moveY = gsapLib.quickTo(previewEl, "y", { duration: 0.28, ease: "power3.out" });
+        const tiltRot = gsapLib.quickTo(previewEl, "rotation", { duration: 0.35, ease: "power3.out" });
+        let lastX = 0;
+        let currentKey = null;
+
+        const hidePreview = () => {
+          currentKey = null;
+          const v = previewEl.querySelector("video");
+          if (v) v.pause();
+          gsapLib.to(previewEl, {
+            autoAlpha: 0,
+            scale: 0.88,
+            duration: 0.2,
+            ease: "power2.in",
+            overwrite: "auto"
+          });
+        };
+
+        archiveListEl.addEventListener("pointermove", (e) => {
+          const dx = e.clientX - lastX;
+          lastX = e.clientX;
+          moveX(e.clientX + 20);
+          moveY(e.clientY - 78);
+          tiltRot(gsapLib.utils.clamp(-7, 7, dx * 0.14));
+        });
+
+        archiveListEl.addEventListener("pointerleave", hidePreview);
+
+        archiveListEl.querySelectorAll(".archive-row[data-repo-key]").forEach((row) => {
+          row.addEventListener("pointerenter", (e) => {
+            const key = row.dataset.repoKey;
+            const repo = repoByKey[key];
+            if (!repo) return;
+            if (currentKey !== key) {
+              currentKey = key;
+              const accent = channelMap[repo.channel] || "#F5C400";
+              previewEl.style.setProperty("--preview-accent", accent);
+              const mediaHtml = repo.media
+                ? repo.media.type === "video"
+                  ? `<div class="archive-cursor-preview-media"><video src="${repo.media.src}"${repo.media.poster ? ` poster="${repo.media.poster}"` : ""} autoplay muted loop playsinline preload="metadata"></video></div>`
+                  : `<div class="archive-cursor-preview-media"><img src="${repo.media.src}" alt=""></div>`
+                : "";
+              previewEl.innerHTML = `${mediaHtml}<div class="archive-cursor-preview-meta"><span class="archive-cursor-preview-title">${repo.name}</span><span class="archive-cursor-preview-sub">${repo.domain} · ${repo.year}</span></div>`;
+              const v = previewEl.querySelector("video");
+              if (v) {
+                const p = v.play();
+                if (p && typeof p.catch === "function") p.catch(() => {});
+              }
+            }
+            lastX = e.clientX;
+            gsapLib.set(previewEl, { x: e.clientX + 20, y: e.clientY - 78 });
+            gsapLib.to(previewEl, {
+              autoAlpha: 1,
+              scale: 1,
+              duration: 0.22,
+              ease: "power3.out",
+              overwrite: "auto"
+            });
+          });
+        });
+      }
     }
 
     // ----------------------------------------------------------------------
@@ -1154,8 +1511,7 @@
     // ----------------------------------------------------------------------
     const batchTargets = [
       { selector: ".archive-row", y: 18, stagger: 0.04, duration: 0.5 },
-      { selector: ".stack-col", y: 22, stagger: 0.06, duration: 0.56 },
-      { selector: ".sys-node", y: 16, stagger: 0.05, duration: 0.48 }
+      { selector: ".stack-col", y: 22, stagger: 0.06, duration: 0.56 }
     ];
 
     batchTargets.forEach(({ selector, y, stagger, duration }) => {

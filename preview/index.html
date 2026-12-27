@@ -21,8 +21,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="tokens.css?v=3">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="tokens.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=4">
 
   <!-- Lenis + GSAP 3.15.0 Suite via jsDelivr CDN -->
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js" defer></script>
@@ -32,8 +32,8 @@
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/DrawSVGPlugin.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/ScrambleTextPlugin.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/Flip.min.js" defer></script>
-  <script src="projects.js?v=3" defer></script>
-  <script src="motion.js?v=3" defer></script>
+  <script src="projects.js?v=4" defer></script>
+  <script src="motion.js?v=4" defer></script>
 </head>
 <body id="top">
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -43,6 +43,7 @@
 
   <!-- 4-Channel Oscilloscope Cursor Trail (pointer: fine only) -->
   <div id="cursor-trail" class="cursor-trail" aria-hidden="true"></div>
+  <div id="archive-cursor-preview" class="archive-cursor-preview" aria-hidden="true"></div>
 
   <!-- Floating Minimalist Top Navigation -->
   <header class="site-header">
@@ -62,6 +63,9 @@
       <a class="nav-right" href="https://github.com/HMAmmaar" target="_blank" rel="noopener noreferrer" data-rolling-text>
         <span class="rolling-target">GitHub</span> <span class="arrow-shift" aria-hidden="true">↗</span>
       </a>
+    </div>
+    <div class="scroll-progress-track" aria-hidden="true">
+      <div class="scroll-progress-bar" id="scroll-progress-bar"></div>
     </div>
   </header>
 
@@ -284,7 +288,7 @@
             </h2>
           </div>
         <p class="section-intro">
-          Hover any chip on desktop (or tap on mobile) to preview its video live, or switch to Grid view.
+          Click any project to expand it into focus while the grid flows around it, filter by discipline, or switch to Circuit Map.
         </p>
         </div>
 
@@ -297,13 +301,13 @@
             <button class="filter-btn" type="button" data-board-filter="software" aria-pressed="false">Software</button>
           </div>
           <div class="archive-view-toggle" role="group" aria-label="Switch projects view">
-            <button class="view-toggle-btn is-active" type="button" data-systems-view="map" aria-pressed="true">Map</button>
-            <button class="view-toggle-btn" type="button" data-systems-view="grid" aria-pressed="false">Grid</button>
+            <button class="view-toggle-btn is-active" type="button" data-systems-view="grid" aria-pressed="true">Grid</button>
+            <button class="view-toggle-btn" type="button" data-systems-view="map" aria-pressed="false">Map</button>
           </div>
         </div>
 
-        <!-- Interactive 2D Video Project Map (Default) -->
-        <div class="systems-map-shell" id="systems-map-shell">
+        <!-- Interactive 2D Video Project Map (Toggle view) -->
+        <div class="systems-map-shell" id="systems-map-shell" hidden>
           <div class="repo-map-canvas systems-map-canvas" id="systems-map-canvas" aria-label="Interactive PCB project schematic. Hover on desktop or tap on mobile on any IC chip (U1–U7) to preview its live video.">
             <div class="repo-map-stage" id="systems-map-stage">
               <svg class="repo-map-wires" id="systems-map-wires" viewBox="0 0 1000 540" preserveAspectRatio="none" fill="none" aria-hidden="true"></svg>
@@ -317,7 +321,7 @@
           </aside>
         </div>
 
-        <div class="projects-board" id="projects-board" hidden>
+        <div class="projects-board" id="projects-board">
           <!-- Project 01: Spot Fleet -->
           <article class="system-card" data-channel="blue" data-domain="robotics simulation" tabindex="0" aria-expanded="false">
             <div class="system-card-top">
@@ -348,15 +352,23 @@
                 </div>
                 <div class="system-metric">
                   <span class="system-metric-k">Fleet</span>
-                  <span class="system-metric-v">5 robots · 15 m</span>
+                  <span class="system-metric-v">5 robots · 15m</span>
                 </div>
                 <div class="system-metric">
                   <span class="system-metric-k">Telemetry</span>
                   <span class="system-metric-v">15 Hz ZMQ</span>
                 </div>
               </div>
+              <div class="system-card-stack" aria-label="Technologies">
+                <span class="spec-pill">Python</span>
+                <span class="spec-pill">MuJoCo 4.0</span>
+                <span class="spec-pill">Modal GPU</span>
+                <span class="spec-pill">PaliGemma-3B</span>
+                <span class="spec-pill">FastAPI</span>
+                <span class="spec-pill">ZeroMQ</span>
+              </div>
               <div class="system-card-footer">
-                <button class="system-expand-btn system-expand-toggle text-link" type="button" data-expand-toggle aria-expanded="false">Expand</button>
+                <button class="system-expand-btn system-expand-toggle text-link" type="button" data-expand-toggle aria-expanded="false">Expand +</button>
                 <a class="text-link" href="https://github.com/HMAmmaar/Spot-Litter-Picking-Robot" target="_blank" rel="noopener noreferrer">
                   GitHub <span class="arrow-shift" aria-hidden="true">↗</span>
                 </a>
@@ -400,8 +412,16 @@
                   <span class="system-metric-v">0.57 N·m</span>
                 </div>
               </div>
+              <div class="system-card-stack" aria-label="Technologies">
+                <span class="spec-pill">Python</span>
+                <span class="spec-pill">MuJoCo</span>
+                <span class="spec-pill">3D RFT</span>
+                <span class="spec-pill">KKT Solver</span>
+                <span class="spec-pill">NumPy</span>
+                <span class="spec-pill">Pytest</span>
+              </div>
               <div class="system-card-footer">
-                <button class="system-expand-btn system-expand-toggle text-link" type="button" data-expand-toggle aria-expanded="false">Expand</button>
+                <button class="system-expand-btn system-expand-toggle text-link" type="button" data-expand-toggle aria-expanded="false">Expand +</button>
                 <a class="text-link" href="https://github.com/HMAmmaar/mujoco_sand_sim" target="_blank" rel="noopener noreferrer">
                   GitHub <span class="arrow-shift" aria-hidden="true">↗</span>
                 </a>
@@ -445,8 +465,15 @@
                   <span class="system-metric-v">416 nodes · 3D</span>
                 </div>
               </div>
+              <div class="system-card-stack" aria-label="Technologies">
+                <span class="spec-pill">Python</span>
+                <span class="spec-pill">CasADi</span>
+                <span class="spec-pill">IPOPT</span>
+                <span class="spec-pill">NumPy</span>
+                <span class="spec-pill">Node.js</span>
+              </div>
               <div class="system-card-footer">
-                <button class="system-expand-btn system-expand-toggle text-link" type="button" data-expand-toggle aria-expanded="false">Expand</button>
+                <button class="system-expand-btn system-expand-toggle text-link" type="button" data-expand-toggle aria-expanded="false">Expand +</button>
                 <a class="text-link" href="https://github.com/HMAmmaar/karting-track-line-solver" target="_blank" rel="noopener noreferrer">
                   GitHub <span class="arrow-shift" aria-hidden="true">↗</span>
                 </a>
@@ -490,8 +517,16 @@
                   <span class="system-metric-v">5 dynamic</span>
                 </div>
               </div>
+              <div class="system-card-stack" aria-label="Technologies">
+                <span class="spec-pill">C11</span>
+                <span class="spec-pill">ncurses</span>
+                <span class="spec-pill">A*</span>
+                <span class="spec-pill">Dijkstra</span>
+                <span class="spec-pill">BFS</span>
+                <span class="spec-pill">Makefile</span>
+              </div>
               <div class="system-card-footer">
-                <button class="system-expand-btn system-expand-toggle text-link" type="button" data-expand-toggle aria-expanded="false">Expand</button>
+                <button class="system-expand-btn system-expand-toggle text-link" type="button" data-expand-toggle aria-expanded="false">Expand +</button>
                 <a class="text-link" href="https://github.com/HMAmmaar/Relic-Rush-Assesment-5" target="_blank" rel="noopener noreferrer">
                   GitHub <span class="arrow-shift" aria-hidden="true">↗</span>
                 </a>
@@ -535,8 +570,15 @@
                   <span class="system-metric-v">3-DOF planar</span>
                 </div>
               </div>
+              <div class="system-card-stack" aria-label="Technologies">
+                <span class="spec-pill">VEX V5</span>
+                <span class="spec-pill">Holonomic X-Drive</span>
+                <span class="spec-pill">Intake &amp; Flywheel</span>
+                <span class="spec-pill">Python</span>
+                <span class="spec-pill">CAD / DXF</span>
+              </div>
               <div class="system-card-footer">
-                <button class="system-expand-btn system-expand-toggle text-link" type="button" data-expand-toggle aria-expanded="false">Expand</button>
+                <button class="system-expand-btn system-expand-toggle text-link" type="button" data-expand-toggle aria-expanded="false">Expand +</button>
                 <a class="text-link" href="https://github.com/HMAmmaar/Science-Fair-2025" target="_blank" rel="noopener noreferrer">
                   GitHub <span class="arrow-shift" aria-hidden="true">↗</span>
                 </a>
@@ -576,8 +618,14 @@
                   <span class="system-metric-v">4 sub-assemblies</span>
                 </div>
               </div>
+              <div class="system-card-stack" aria-label="Technologies">
+                <span class="spec-pill">Onshape CAD</span>
+                <span class="spec-pill">3D Surface Modeling</span>
+                <span class="spec-pill">STL Assembly</span>
+                <span class="spec-pill">Aero Packaging</span>
+              </div>
               <div class="system-card-footer">
-                <button class="system-expand-btn system-expand-toggle text-link" type="button" data-expand-toggle aria-expanded="false">Expand</button>
+                <button class="system-expand-btn system-expand-toggle text-link" type="button" data-expand-toggle aria-expanded="false">Expand +</button>
                 <a class="text-link" href="https://github.com/HMAmmaar/CAD-projects" target="_blank" rel="noopener noreferrer">
                   GitHub <span class="arrow-shift" aria-hidden="true">↗</span>
                 </a>
@@ -621,8 +669,15 @@
                   <span class="system-metric-v">AI + minimap</span>
                 </div>
               </div>
+              <div class="system-card-stack" aria-label="Technologies">
+                <span class="spec-pill">Python</span>
+                <span class="spec-pill">Pygame</span>
+                <span class="spec-pill">Waypoint AI</span>
+                <span class="spec-pill">Collision Masks</span>
+                <span class="spec-pill">Telemetry HUD</span>
+              </div>
               <div class="system-card-footer">
-                <button class="system-expand-btn system-expand-toggle text-link" type="button" data-expand-toggle aria-expanded="false">Expand</button>
+                <button class="system-expand-btn system-expand-toggle text-link" type="button" data-expand-toggle aria-expanded="false">Expand +</button>
                 <a class="text-link" href="https://github.com/HMAmmaar/Python-F1-Car-Simulator-" target="_blank" rel="noopener noreferrer">
                   GitHub <span class="arrow-shift" aria-hidden="true">↗</span>
                 </a>
@@ -786,7 +841,7 @@
             <span style="text-align: right;">Source</span>
           </div>
 
-          <article class="archive-row" data-category="hardware">
+          <article class="archive-row" data-category="hardware" data-repo-key="burrowing-robot-cad">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">burrowing-robot-cad</span>
@@ -797,7 +852,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/burrowing-robot-cad" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="robotics">
+          <article class="archive-row" data-category="robotics" data-repo-key="granular_mujoco">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">granular_mujoco (mujoco_sand_sim)</span>
@@ -808,7 +863,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/mujoco_sand_sim" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="robotics">
+          <article class="archive-row" data-category="robotics" data-repo-key="spot-fleet">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">Spot-Litter-Picking-Robot</span>
@@ -819,7 +874,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/Spot-Litter-Picking-Robot" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="algorithms">
+          <article class="archive-row" data-category="algorithms" data-repo-key="karting-line-solver">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">
@@ -833,7 +888,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/karting-track-line-solver" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="algorithms">
+          <article class="archive-row" data-category="algorithms" data-repo-key="relic-rush">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">Relic Rush</span>
@@ -844,7 +899,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/Relic-Rush-Assesment-5" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="software">
+          <article class="archive-row" data-category="software" data-repo-key="allergenscan">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">
@@ -858,7 +913,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/allergenscan" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="software">
+          <article class="archive-row" data-category="software" data-repo-key="buildscout">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">BuildScout</span>
@@ -869,7 +924,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/BuildScout" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="hardware">
+          <article class="archive-row" data-category="hardware" data-repo-key="cad-projects">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">CAD-projects</span>
@@ -880,7 +935,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/CAD-projects" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="algorithms">
+          <article class="archive-row" data-category="algorithms" data-repo-key="f1-simulator">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">Python-F1-Car-Simulator-</span>
@@ -891,7 +946,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/Python-F1-Car-Simulator-" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="robotics">
+          <article class="archive-row" data-category="robotics" data-repo-key="x-drive">
             <span class="archive-year">2025</span>
             <div class="archive-main">
               <span class="archive-name">Science-Fair-2025</span>
