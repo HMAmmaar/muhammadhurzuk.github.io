@@ -832,63 +832,6 @@ button:hover .arrow-shift {
   transform: scale(1.035);
 }
 
-/* Hover + Focus-Within Deep-Dive Tech Specs Overlay (Zero Layout Shift) */
-.system-specs-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  background: rgba(7, 8, 10, 0.92);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  padding: 1rem 1.15rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.55rem;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(6px);
-  transition:
-    opacity 220ms cubic-bezier(0.2, 0, 0, 1),
-    transform 220ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-.system-media-frame:hover .system-specs-overlay,
-.system-card:focus-within .system-specs-overlay {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.system-specs-title {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--accent-amber);
-}
-
-.system-specs-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  line-height: 1.45;
-  color: var(--text-primary);
-}
-
-.system-specs-list li {
-  display: flex;
-  gap: 0.45rem;
-}
-
-.system-specs-list li::before {
-  content: "+";
-  color: var(--accent-amber);
-  flex-shrink: 0;
-}
-
 .system-card-body {
   padding: 1.25rem;
   display: flex;
