@@ -628,6 +628,7 @@ if (typeof window !== "undefined") {
 
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
+        if (!matchesFilter(sys)) return;
         if (hoverPreviewTimer) {
           clearTimeout(hoverPreviewTimer);
           hoverPreviewTimer = null;
@@ -639,6 +640,7 @@ if (typeof window !== "undefined") {
       });
 
       btn.addEventListener("pointerenter", () => {
+        if (!matchesFilter(sys)) return;
         hoveredId = sys.id;
         syncHighlights();
         if (finePointerQuery.matches && desktopLayoutQuery.matches) {
@@ -695,6 +697,7 @@ if (typeof window !== "undefined") {
     const matchesFilter = (sys) => activeFilter === "all" || sys.domains.includes(activeFilter);
 
     const syncHighlights = () => {
+      const isFiltered = activeFilter !== "all";
       const focusId = hoveredId || selectedId;
       const focusSys = sysById[focusId];
       const neighbors = new Set(focusSys ? [focusId, ...(focusSys.links || [])] : []);
@@ -703,26 +706,30 @@ if (typeof window !== "undefined") {
         const el = nodeEls.get(sys.id);
         if (!el) return;
         const ok = matchesFilter(sys);
-        const isSel = sys.id === selectedId;
-        const isConn = neighbors.has(sys.id);
+        const isSel = sys.id === selectedId && ok;
+        const isConn = neighbors.has(sys.id) && ok;
 
         el.classList.toggle("is-selected", isSel);
         el.classList.toggle("is-connected", isConn && !isSel);
-        el.classList.toggle("is-dimmed", !ok || (!isConn && hoveredId !== null));
+        el.classList.toggle("is-filter-match", isFiltered && ok && !isSel);
+        el.classList.toggle("is-filtered-out", !ok);
+        el.classList.toggle("is-dimmed", ok && !isConn && hoveredId !== null);
         el.setAttribute("aria-pressed", String(isSel));
+        el.setAttribute("aria-disabled", String(!ok));
+        el.tabIndex = ok ? 0 : -1;
       });
 
       edgeEls.forEach(({ edge, path, pulse, viaEls }) => {
-        const touches = edge.a.id === focusId || edge.b.id === focusId;
-        const ok = matchesFilter(edge.a) || matchesFilter(edge.b);
-        path.classList.toggle("is-active", touches);
-        path.classList.toggle("is-dimmed", !ok || !touches);
+        const bothMatch = matchesFilter(edge.a) && matchesFilter(edge.b);
+        const active = bothMatch && (edge.a.id === focusId || edge.b.id === focusId);
+        path.classList.toggle("is-active", active);
+        path.classList.toggle("is-dimmed", !active);
         if (pulse) {
-          pulse.classList.toggle("is-active", touches && ok);
+          pulse.classList.toggle("is-active", active);
         }
         viaEls.forEach((via) => {
-          via.classList.toggle("is-active", touches);
-          via.classList.toggle("is-dimmed", !ok || !touches);
+          via.classList.toggle("is-active", active);
+          via.classList.toggle("is-dimmed", !active);
         });
       });
     };
@@ -797,7 +804,16 @@ if (typeof window !== "undefined") {
       }
 
       inspector.querySelectorAll("[data-jump-sys]").forEach((chip) => {
-        chip.addEventListener("click", () => selectSystem(chip.dataset.jumpSys, true));
+        chip.addEventListener("click", () => {
+          const targetId = chip.dataset.jumpSys;
+          const targetSys = sysById[targetId];
+          if (targetSys && !matchesFilter(targetSys)) {
+            activeFilter = "all";
+            const allBtn = document.querySelector('[data-board-filter="all"]');
+            if (allBtn) allBtn.click();
+          }
+          selectSystem(targetId, true);
+        });
       });
 
       if (animate && window.gsap && !prefersReducedMotion) {
@@ -830,6 +846,7 @@ if (typeof window !== "undefined") {
     // Sync #systems domain filters with the Map highlight
     filterButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
+        hoveredId = null;
         activeFilter = btn.dataset.boardFilter || "all";
         if (activeFilter !== "all" && !matchesFilter(sysById[selectedId])) {
           const first = FEATURED_SYSTEMS.find(matchesFilter);

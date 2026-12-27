@@ -1865,6 +1865,38 @@ button:hover .arrow-shift {
   text-align: left;
 }
 
+.repo-node.sys-node.is-filter-match {
+  border-color: rgba(255, 255, 255, 0.34);
+  background: #0d121a;
+}
+
+.repo-node.sys-node.is-dimmed {
+  opacity: 1;
+  background: #070a0f;
+  border-color: rgba(255, 255, 255, 0.10);
+}
+
+.repo-node.sys-node.is-dimmed > * {
+  opacity: 0.46;
+  transition: opacity 200ms ease;
+}
+
+.repo-node.sys-node.is-filtered-out {
+  opacity: 1;
+  background: #06080c;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+  pointer-events: none;
+  cursor: default;
+}
+
+.repo-node.sys-node.is-filtered-out > * {
+  opacity: 0.14;
+  filter: grayscale(1);
+  transition: opacity 200ms ease, filter 200ms ease;
+}
+
 .ic-pin-row {
   position: absolute;
   left: 14px;
