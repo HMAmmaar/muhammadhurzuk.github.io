@@ -1,0 +1,98 @@
+/* ==========================================================================
+   DESIGN TOKENS: Matte Benchtop Electronics & Tektronix PCB Instrument
+   Muhammad Hurzuk Engineering Portfolio (2026)
+   ========================================================================== */
+
+:root {
+  /* Core Matte Benchtop Surfaces */
+  --bg-canvas: #050608;
+  --bg-surface: #0B0E13;
+  --bg-surface-elevated: #11161F;
+  --bg-surface-hover: rgba(255, 255, 255, 0.032);
+  --bg-glass: rgba(5, 6, 8, 0.84);
+
+  /* Ink & Silkscreen Colors */
+  --text-primary: #EAECEF;
+  --text-secondary: #838C9A;
+  --text-muted: #566070;
+
+  /* Crisp 1px Hairline Borders */
+  --border-hairline: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --border-subtle: rgba(255, 255, 255, 0.055);
+
+  /* 4-Channel Oscilloscope / PCB Trace Palette */
+  --trace-blue: #2D8CFF;
+  --trace-blue-soft: rgba(45, 140, 255, 0.12);
+  --trace-blue-border: rgba(45, 140, 255, 0.42);
+
+  --trace-yellow: #F5C400;
+  --trace-yellow-soft: rgba(245, 196, 0, 0.12);
+  --trace-yellow-border: rgba(245, 196, 0, 0.42);
+
+  --trace-green: #22D36B;
+  --trace-green-soft: rgba(34, 211, 107, 0.12);
+  --trace-green-border: rgba(34, 211, 107, 0.42);
+
+  --trace-red: #FF3B30;
+  --trace-red-soft: rgba(255, 59, 48, 0.12);
+  --trace-red-border: rgba(255, 59, 48, 0.42);
+
+  /* Compatibility Primary Accent Alias (CH2 Yellow) */
+  --accent-amber: #F5C400;
+  --accent-amber-soft: rgba(245, 196, 0, 0.12);
+  --accent-amber-border: rgba(245, 196, 0, 0.42);
+  --accent-amber-ink: #050608;
+
+  /* Font Families */
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Type Scale */
+  --text-xs: 0.6875rem;    /* 11px: pill badges, channel labels */
+  --text-sm: 0.8125rem;    /* 13px: specs, table cells */
+  --text-base: 0.96875rem; /* 15.5px: body copy */
+  --text-lg: 1.125rem;     /* 18px: lead copy */
+  --text-xl: 1.5rem;       /* 24px: card serif titles */
+  --text-2xl: clamp(2rem, 3.6vw, 3.25rem);
+  --text-hero: clamp(3.15rem, 7.6vw, 6.75rem);
+
+  /* Spacing Scale (8px base) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-8: 3rem;
+  --space-10: 4rem;
+  --space-12: 6rem;
+  --space-16: 8.5rem;
+
+  /* Layout */
+  --container-max: 1360px;
+  --gutter: clamp(1.25rem, 3.5vw, 3rem);
+  --nav-height: 68px;
+
+  /* Crisp Hardware Radii */
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-pill: 999px;
+
+  /* Motion Curves */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-sine: cubic-bezier(0.37, 0, 0.63, 1);
+  --dur-fast: 180ms;
+  --dur-med: 340ms;
+  --dur-slow: 680ms;
+
+  /* Elevation / Layers */
+  --z-base: 1;
+  --z-sticky: 30;
+  --z-nav: 60;
+  --z-trail: 80;
+  --z-grain: 90;
+  --z-skip: 100;
+}
