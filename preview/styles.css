@@ -1456,6 +1456,116 @@ button:hover .arrow-shift {
   color: var(--trace-yellow);
 }
 
+.systems-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: var(--space-5);
+}
+
+.systems-toolbar .projects-board-controls {
+  margin-bottom: 0;
+}
+
+.systems-map-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.systems-map-shell[hidden],
+.projects-board[hidden] {
+  display: none !important;
+}
+
+.systems-map-canvas {
+  min-height: 520px;
+}
+
+.sys-node {
+  min-width: 178px;
+  max-width: 222px;
+  padding: 0.45rem 0.62rem;
+  gap: 0.6rem;
+}
+
+.sys-node-media {
+  width: 52px;
+  height: 36px;
+  border-radius: 2px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #050608;
+  flex-shrink: 0;
+}
+
+.sys-node-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sys-node-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.sys-insp-media {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  background: #050608;
+}
+
+.sys-insp-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sys-insp-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.sys-insp-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+@media (max-width: 980px) {
+  .systems-map-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .systems-map-canvas {
+    min-height: 380px;
+    overflow-x: auto;
+  }
+
+  .systems-map-canvas .repo-map-stage {
+    min-width: 680px;
+  }
+
+  .sys-insp-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .archive-toolbar {
   display: flex;
   flex-wrap: wrap;

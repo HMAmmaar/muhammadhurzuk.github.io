@@ -1153,8 +1153,9 @@
     // 10. ScrollTrigger.batch() Replayable Staggered Reveals
     // ----------------------------------------------------------------------
     const batchTargets = [
+      { selector: ".archive-row", y: 18, stagger: 0.04, duration: 0.5 },
       { selector: ".stack-col", y: 22, stagger: 0.06, duration: 0.56 },
-      { selector: ".repo-node", y: 16, stagger: 0.04, duration: 0.48 }
+      { selector: ".sys-node", y: 16, stagger: 0.05, duration: 0.48 }
     ];
 
     batchTargets.forEach(({ selector, y, stagger, duration }) => {
@@ -1167,7 +1168,9 @@
         start: "top 94%",
         end: "bottom 4%",
         onEnter: (batch) => {
-          gsapLib.to(batch, {
+          const vis = batch.filter((el) => !el.classList.contains("is-hidden"));
+          if (!vis.length) return;
+          gsapLib.to(vis, {
             opacity: 1,
             y: 0,
             duration,
@@ -1177,7 +1180,9 @@
           });
         },
         onEnterBack: (batch) => {
-          gsapLib.to(batch, {
+          const vis = batch.filter((el) => !el.classList.contains("is-hidden"));
+          if (!vis.length) return;
+          gsapLib.to(vis, {
             opacity: 1,
             y: 0,
             duration: duration * 0.9,
@@ -1187,10 +1192,12 @@
           });
         },
         onLeave: (batch) => {
-          gsapLib.set(batch, { opacity: 0, y: -12 });
+          const vis = batch.filter((el) => !el.classList.contains("is-hidden"));
+          if (vis.length) gsapLib.set(vis, { opacity: 0, y: -12 });
         },
         onLeaveBack: (batch) => {
-          gsapLib.set(batch, { opacity: 0, y });
+          const vis = batch.filter((el) => !el.classList.contains("is-hidden"));
+          if (vis.length) gsapLib.set(vis, { opacity: 0, y });
         }
       });
     });

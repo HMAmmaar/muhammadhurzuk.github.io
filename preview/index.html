@@ -283,20 +283,46 @@
               Simulation, Robotics &amp; <em>Software</em>
             </h2>
           </div>
-          <p class="section-intro">
-            Filter by discipline or click any project card to expand its preview and details in place.
-          </p>
+        <p class="section-intro">
+          Explore projects on the interactive circuit map or switch to Grid view. Click any project node to preview its video live.
+        </p>
         </div>
 
-        <div class="projects-board-controls" role="group" aria-label="Filter projects by discipline">
-          <button class="filter-btn" type="button" data-board-filter="all" aria-pressed="true">All (7)</button>
-          <button class="filter-btn" type="button" data-board-filter="robotics" aria-pressed="false">Robotics</button>
-          <button class="filter-btn" type="button" data-board-filter="simulation" aria-pressed="false">Simulation</button>
-          <button class="filter-btn" type="button" data-board-filter="cad" aria-pressed="false">CAD</button>
-          <button class="filter-btn" type="button" data-board-filter="software" aria-pressed="false">Software</button>
+        <div class="systems-toolbar">
+          <div class="projects-board-controls" role="group" aria-label="Filter projects by discipline">
+            <button class="filter-btn" type="button" data-board-filter="all" aria-pressed="true">All (7)</button>
+            <button class="filter-btn" type="button" data-board-filter="robotics" aria-pressed="false">Robotics</button>
+            <button class="filter-btn" type="button" data-board-filter="simulation" aria-pressed="false">Simulation</button>
+            <button class="filter-btn" type="button" data-board-filter="cad" aria-pressed="false">CAD</button>
+            <button class="filter-btn" type="button" data-board-filter="software" aria-pressed="false">Software</button>
+          </div>
+          <div class="archive-view-toggle" role="group" aria-label="Switch projects view">
+            <button class="view-toggle-btn is-active" type="button" data-systems-view="map" aria-pressed="true">Map</button>
+            <button class="view-toggle-btn" type="button" data-systems-view="grid" aria-pressed="false">Grid</button>
+          </div>
         </div>
 
-        <div class="projects-board" id="projects-board">
+        <!-- Interactive 2D Video Project Map (Default) -->
+        <div class="systems-map-shell" id="systems-map-shell">
+          <div class="repo-map-canvas systems-map-canvas" id="systems-map-canvas" aria-label="Interactive project map. Drag to pan or click a project node to watch its preview.">
+            <div class="repo-map-stage" id="systems-map-stage">
+              <svg class="repo-map-wires" id="systems-map-wires" viewBox="0 0 1000 540" preserveAspectRatio="none" fill="none" aria-hidden="true"></svg>
+              <div class="repo-map-nodes" id="systems-map-nodes"></div>
+            </div>
+            <div class="repo-map-controls" role="group" aria-label="Map zoom controls">
+              <button type="button" class="map-ctrl-btn" id="sys-zoom-out" aria-label="Zoom out">−</button>
+              <button type="button" class="map-ctrl-btn" id="sys-zoom-reset">Reset</button>
+              <button type="button" class="map-ctrl-btn" id="sys-zoom-in" aria-label="Zoom in">+</button>
+            </div>
+            <span class="repo-map-hint" aria-hidden="true">Drag to pan · Click a project</span>
+          </div>
+
+          <aside class="repo-inspector systems-inspector" id="systems-inspector" aria-live="polite" aria-label="Selected project video preview and details">
+            <!-- Populated dynamically by projects.js -->
+          </aside>
+        </div>
+
+        <div class="projects-board" id="projects-board" hidden>
           <!-- Project 01: Spot Fleet -->
           <article class="system-card" data-channel="blue" data-domain="robotics simulation" tabindex="0" aria-expanded="false">
             <div class="system-card-top">
@@ -743,46 +769,20 @@
         <div class="section-header">
           <div class="section-header-left">
             <h2 id="archive-heading" class="serif-heading section-title">
-              Repository Map
+              Public Repository Index
             </h2>
           </div>
 
-          <div class="archive-toolbar">
-            <div class="archive-controls" role="group" aria-label="Filter repositories by domain">
-              <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">All (10)</button>
-              <button class="filter-btn" type="button" data-filter="robotics" aria-pressed="false">Robotics</button>
-              <button class="filter-btn" type="button" data-filter="hardware" aria-pressed="false">CAD</button>
-              <button class="filter-btn" type="button" data-filter="algorithms" aria-pressed="false">Algorithms</button>
-              <button class="filter-btn" type="button" data-filter="software" aria-pressed="false">Software</button>
-            </div>
-            <div class="archive-view-toggle" role="group" aria-label="Switch repository view">
-              <button class="view-toggle-btn is-active" type="button" data-view-mode="map" aria-pressed="true">Map</button>
-              <button class="view-toggle-btn" type="button" data-view-mode="list" aria-pressed="false">List</button>
-            </div>
+          <div class="archive-controls" role="group" aria-label="Filter repositories by domain">
+            <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">All (10)</button>
+            <button class="filter-btn" type="button" data-filter="robotics" aria-pressed="false">Robotics</button>
+            <button class="filter-btn" type="button" data-filter="hardware" aria-pressed="false">CAD</button>
+            <button class="filter-btn" type="button" data-filter="algorithms" aria-pressed="false">Algorithms</button>
+            <button class="filter-btn" type="button" data-filter="software" aria-pressed="false">Software</button>
           </div>
         </div>
 
-        <!-- Interactive 2D Schematic Repository Map (Default) -->
-        <div class="repo-map-shell" id="repo-map-shell">
-          <div class="repo-map-canvas" id="repo-map-canvas" aria-label="Interactive repository schematic map. Drag to pan or click any node to inspect.">
-            <div class="repo-map-stage" id="repo-map-stage">
-              <svg class="repo-map-wires" id="repo-map-wires" viewBox="0 0 1000 500" preserveAspectRatio="none" fill="none" aria-hidden="true"></svg>
-              <div class="repo-map-nodes" id="repo-map-nodes"></div>
-            </div>
-            <div class="repo-map-controls" role="group" aria-label="Map zoom controls">
-              <button type="button" class="map-ctrl-btn" id="map-zoom-out" aria-label="Zoom out">−</button>
-              <button type="button" class="map-ctrl-btn" id="map-zoom-reset">Reset</button>
-              <button type="button" class="map-ctrl-btn" id="map-zoom-in" aria-label="Zoom in">+</button>
-            </div>
-            <span class="repo-map-hint" aria-hidden="true">Drag to pan · Click a node</span>
-          </div>
-
-          <aside class="repo-inspector" id="repo-inspector" aria-live="polite" aria-label="Selected repository details">
-            <!-- Populated dynamically by projects.js -->
-          </aside>
-        </div>
-
-        <div class="archive-list" id="archive-list" role="region" aria-label="GitHub repositories list" hidden>
+        <div class="archive-list" id="archive-list" role="region" aria-label="GitHub repositories">
           <div class="archive-head" aria-hidden="true">
             <span>Year</span>
             <span>Repository</span>
