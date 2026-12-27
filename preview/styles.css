@@ -92,7 +92,7 @@ button {
   pointer-events: none;
   display: block;
   overflow: hidden;
-  opacity: 0.78;
+  opacity: 0.58;
 }
 
 .bg-circuit-canvas canvas {
@@ -2742,7 +2742,7 @@ button:hover .arrow-shift {
   }
 
   .bg-circuit-canvas {
-    opacity: 0.70;
+    opacity: 0.54;
   }
 
   .site-header {
