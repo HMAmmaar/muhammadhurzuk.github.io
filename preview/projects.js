@@ -371,41 +371,139 @@ if (typeof window !== "undefined") {
     const edgeEls = [];
     const nodeEls = new Map();
 
-    // Orthogonal 4-channel PCB bus wires inside 1000x540 viewBox
+    // Build SVG PCB substrate (mounting holes, silkscreen border, coords, passive bus rails)
     if (wiresSvg) {
       wiresSvg.innerHTML = "";
+      const addSvg = (tag, attrs) => {
+        const el = document.createElementNS(SVG_NS, tag);
+        Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, String(v)));
+        wiresSvg.appendChild(el);
+        return el;
+      };
+
+      // Subtle silkscreen board perimeter
+      addSvg("rect", {
+        x: 16, y: 16, width: 968, height: 508, rx: 10,
+        fill: "none", stroke: "rgba(255,255,255,0.10)", "stroke-width": 1.2,
+        class: "pcb-silk-border"
+      });
+      addSvg("rect", {
+        x: 24, y: 24, width: 952, height: 492, rx: 6,
+        fill: "none", stroke: "rgba(255,255,255,0.04)", "stroke-width": 1,
+        "stroke-dasharray": "4 6"
+      });
+
+      // Coordinate silkscreen ticks (A–C top, 1–3 left)
+      [
+        { x: 200, label: "A" },
+        { x: 520, label: "B" },
+        { x: 820, label: "C" }
+      ].forEach(({ x, label }) => {
+        const t = addSvg("text", { x, y: 38, "text-anchor": "middle", class: "pcb-coord-label" });
+        t.textContent = label;
+      });
+      [
+        { y: 103, label: "1" },
+        { y: 281, label: "2" },
+        { y: 454, label: "3" }
+      ].forEach(({ y, label }) => {
+        const t = addSvg("text", { x: 38, y: y + 4, "text-anchor": "middle", class: "pcb-coord-label" });
+        t.textContent = label;
+      });
+
+      // Tiny corner PCB silkscreen etch
+      const etch = addSvg("text", { x: 960, y: 506, "text-anchor": "end", class: "pcb-etch-label" });
+      etch.textContent = "4-LAYER BUS · MH-26";
+
+      // 4 Corner mounting holes (annular ring copper pads + dark drill center)
+      [
+        [34, 34],
+        [966, 34],
+        [34, 506],
+        [966, 506]
+      ].forEach(([cx, cy]) => {
+        addSvg("circle", { cx, cy, r: 10, fill: "#1b1610", stroke: "rgba(245,196,0,0.42)", "stroke-width": 2.2 });
+        addSvg("circle", { cx, cy, r: 5.2, fill: "#030405", stroke: "rgba(255,255,255,0.16)", "stroke-width": 0.8 });
+      });
+
+      // Subtle background passive copper traces for authentic multi-layer board texture
+      [
+        "M 70 68 L 180 68 L 204 92 L 380 92",
+        "M 930 74 L 830 74 L 806 98 L 650 98",
+        "M 70 460 L 210 460 L 238 432 L 360 432",
+        "M 930 450 L 790 450 L 762 422 L 660 422",
+        "M 110 180 L 140 180 L 156 196 L 156 360 L 180 384",
+        "M 890 190 L 860 190 L 844 206 L 844 370 L 820 394"
+      ].forEach((d) => {
+        addSvg("path", {
+          d, fill: "none", stroke: "rgba(255,255,255,0.065)", "stroke-width": 1.1,
+          "stroke-linecap": "round", "stroke-linejoin": "round"
+        });
+      });
+
+      // Passive test-point vias
+      [
+        [180, 68], [380, 92], [650, 98], [210, 460], [790, 450], [156, 360], [844, 370]
+      ].forEach(([cx, cy]) => {
+        addSvg("circle", { cx, cy, r: 2.3, fill: "#050608", stroke: "rgba(255,255,255,0.14)", "stroke-width": 1 });
+      });
+
+      // 45°-chamfered signal bus path builder
+      const buildChamferPath = (x1, y1, x2, y2, frac = 0.5) => {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        if (Math.abs(dy) < 4 || Math.abs(dx) < 4) {
+          return { d: `M ${x1} ${y1} L ${x2} ${y2}`, vias: [[(x1 + x2) / 2, (y1 + y2) / 2]] };
+        }
+        const midX = x1 + dx * frac;
+        const dirX = dx >= 0 ? 1 : -1;
+        const dirY = dy >= 0 ? 1 : -1;
+        const c = Math.min(22, Math.abs(dy) * 0.36, Math.abs(midX - x1) * 0.45, Math.abs(x2 - midX) * 0.45);
+        const d = [
+          `M ${x1} ${y1}`,
+          `L ${(midX - c * dirX).toFixed(1)} ${y1}`,
+          `L ${midX.toFixed(1)} ${(y1 + c * dirY).toFixed(1)}`,
+          `L ${midX.toFixed(1)} ${(y2 - c * dirY).toFixed(1)}`,
+          `L ${(midX + c * dirX).toFixed(1)} ${y2}`,
+          `L ${x2} ${y2}`
+        ].join(" ");
+        return { d, vias: [[midX, y1 + c * dirY], [midX, y2 - c * dirY]] };
+      };
+
+      // Active 4-channel chamfered copper traces + animated signal pulse overlay
       edges.forEach((edge, idx) => {
         const x1 = edge.a.pos.x * 10;
         const y1 = edge.a.pos.y * 5.4;
         const x2 = edge.b.pos.x * 10;
         const y2 = edge.b.pos.y * 5.4;
-        const midX = x1 + (x2 - x1) * (0.5 + ((idx % 3) - 1) * 0.05);
-        const d = `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`;
+        const frac = 0.5 + ((idx % 3) - 1) * 0.08;
+        const { d, vias } = buildChamferPath(x1, y1, x2, y2, frac);
+        const color = CHANNEL_HEX[edge.a.channel] || "#2D8CFF";
 
-        const path = document.createElementNS(SVG_NS, "path");
-        path.setAttribute("d", d);
-        path.setAttribute("class", "repo-wire");
-        path.setAttribute("stroke", CHANNEL_HEX[edge.a.channel] || "#2D8CFF");
-        path.setAttribute("stroke-width", "1.7");
-        path.setAttribute("stroke-linecap", "square");
-        path.setAttribute("stroke-linejoin", "miter");
+        const path = addSvg("path", {
+          d, class: "repo-wire", stroke: color, "stroke-width": 1.85,
+          "stroke-linecap": "round", "stroke-linejoin": "round"
+        });
 
-        const via = document.createElementNS(SVG_NS, "circle");
-        via.setAttribute("cx", String(midX));
-        via.setAttribute("cy", String(y2));
-        via.setAttribute("r", "3.4");
-        via.setAttribute("fill", "#050608");
-        via.setAttribute("stroke", CHANNEL_HEX[edge.a.channel] || "#2D8CFF");
-        via.setAttribute("stroke-width", "1.5");
-        via.setAttribute("class", "repo-wire-via");
+        const pulse = addSvg("path", {
+          d, class: "pcb-signal-pulse", stroke: color, "stroke-width": 2.4,
+          "stroke-linecap": "round", "stroke-linejoin": "round"
+        });
 
-        wiresSvg.appendChild(path);
-        wiresSvg.appendChild(via);
-        edgeEls.push({ edge, path, via });
+        const viaEls = vias.map(([vx, vy]) =>
+          addSvg("circle", {
+            cx: vx.toFixed(1), cy: vy.toFixed(1), r: 3.6,
+            fill: "#050608", stroke: color, "stroke-width": 1.6,
+            class: "repo-wire-via"
+          })
+        );
+
+        edgeEls.push({ edge, path, pulse, viaEls });
       });
     }
 
-    // Build visual thumbnail project nodes
+    // Build Surface-Mount IC Package Project Nodes (U1–U7)
+    const icRefMap = { "01": "U1", "02": "U2", "06": "U3", "05": "U4", "03": "U5", "07": "U6", "04": "U7" };
     nodesHost.innerHTML = "";
     FEATURED_SYSTEMS.forEach((sys) => {
       const btn = document.createElement("button");
@@ -416,19 +514,21 @@ if (typeof window !== "undefined") {
       btn.style.top = `${sys.pos.y}%`;
       btn.setAttribute("aria-pressed", String(sys.id === selectedId));
 
+      const refDes = icRefMap[sys.id] || `U${sys.id}`;
       const thumbHtml =
         sys.media.type === "video"
           ? `<video class="sys-node-thumb" src="${sys.media.src}"${sys.media.poster ? ` poster="${sys.media.poster}"` : ""} muted playsinline preload="metadata" aria-hidden="true"></video>`
           : `<img class="sys-node-thumb" src="${sys.media.src}" alt="" loading="lazy">`;
 
       btn.innerHTML = `
+        <span class="ic-pin-row ic-pin-row--top" aria-hidden="true"></span>
+        <span class="ic-pin-row ic-pin-row--bot" aria-hidden="true"></span>
+        <span class="ic-pin1" style="background:${CHANNEL_HEX[sys.channel]}" aria-hidden="true"></span>
         <span class="sys-node-media">${thumbHtml}</span>
         <span class="repo-node-text">
-          <span class="sys-node-head">
-            <span class="repo-node-led" style="background:${CHANNEL_HEX[sys.channel]}"></span>
-            <span class="repo-node-name">${sys.shortName}${sys.wip ? ' <span class="repo-node-wip">WIP</span>' : ""}</span>
-          </span>
-          <span class="repo-node-meta">${sys.year} · ${sys.domains.join(" / ")}</span>
+          <span class="sys-node-ref">${refDes} · ${sys.year}${sys.wip ? ' <span class="repo-node-wip">WIP</span>' : ""}</span>
+          <span class="repo-node-name">${sys.shortName}</span>
+          <span class="repo-node-meta">${sys.domains.join(" / ")}</span>
         </span>
       `;
 
@@ -469,13 +569,18 @@ if (typeof window !== "undefined") {
         el.setAttribute("aria-pressed", String(isSel));
       });
 
-      edgeEls.forEach(({ edge, path, via }) => {
+      edgeEls.forEach(({ edge, path, pulse, viaEls }) => {
         const touches = edge.a.id === focusId || edge.b.id === focusId;
         const ok = matchesFilter(edge.a) || matchesFilter(edge.b);
         path.classList.toggle("is-active", touches);
         path.classList.toggle("is-dimmed", !ok || !touches);
-        via.classList.toggle("is-active", touches);
-        via.classList.toggle("is-dimmed", !ok || !touches);
+        if (pulse) {
+          pulse.classList.toggle("is-active", touches && ok);
+        }
+        viaEls.forEach((via) => {
+          via.classList.toggle("is-active", touches);
+          via.classList.toggle("is-dimmed", !ok || !touches);
+        });
       });
     };
 
