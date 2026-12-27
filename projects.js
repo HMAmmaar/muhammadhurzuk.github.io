@@ -249,50 +249,5 @@ if (typeof window !== "undefined") {
         });
       });
     }
-
-    // 2. Tech Specs hover + click/focus drawer on system cards (zero layout shift)
-    const isFinePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-    const specButtons = document.querySelectorAll(".spec-toggle-btn");
-
-    const setCardSpecs = (card, btn, open) => {
-      card.classList.toggle("is-specs-open", open);
-      btn.setAttribute("aria-expanded", String(open));
-      const overlay = card.querySelector(".system-specs-overlay");
-      if (overlay) {
-        overlay.setAttribute("aria-hidden", String(!open));
-      }
-    };
-
-    specButtons.forEach((btn) => {
-      const card = btn.closest(".system-card");
-      if (!card) return;
-
-      btn.addEventListener("click", () => {
-        const nextOpen = !card.classList.contains("is-specs-open");
-        card.dataset.specsPinned = nextOpen ? "true" : "false";
-        setCardSpecs(card, btn, nextOpen);
-      });
-
-      if (isFinePointer) {
-        btn.addEventListener("mouseenter", () => {
-          setCardSpecs(card, btn, true);
-        });
-        card.addEventListener("mouseleave", () => {
-          if (card.dataset.specsPinned !== "true") {
-            setCardSpecs(card, btn, false);
-          }
-        });
-      }
-    });
-
-    document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
-      specButtons.forEach((btn) => {
-        const card = btn.closest(".system-card");
-        if (!card) return;
-        card.dataset.specsPinned = "false";
-        setCardSpecs(card, btn, false);
-      });
-    });
   });
 }
