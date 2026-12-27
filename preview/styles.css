@@ -649,13 +649,9 @@ button:hover .arrow-shift {
   margin-block: auto;
   padding-block: var(--space-6);
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-6);
-}
-
-.hero-primary {
-  max-width: 720px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+  align-items: end;
+  gap: var(--space-8);
 }
 
 .hero-kicker {
