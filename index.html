@@ -20,8 +20,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="tokens.css?v=16">
-  <link rel="stylesheet" href="styles.css?v=16">
+  <link rel="stylesheet" href="tokens.css?v=17">
+  <link rel="stylesheet" href="styles.css?v=17">
 
   <!-- Lenis + GSAP 3.15.0 Suite via jsDelivr CDN -->
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js" defer></script>
@@ -31,8 +31,8 @@
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/DrawSVGPlugin.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/ScrambleTextPlugin.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/Flip.min.js" defer></script>
-  <script src="projects.js?v=16" defer></script>
-  <script src="motion.js?v=16" defer></script>
+  <script src="projects.js?v=17" defer></script>
+  <script src="motion.js?v=17" defer></script>
 </head>
 <body id="top">
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -451,7 +451,7 @@
               <span class="system-card-domain">Optimal Control · CasADi &amp; IPOPT (WIP)</span>
               <h3 class="system-card-title">Karting Track Line Solver</h3>
               <p class="system-card-desc">
-                Built a minimum-lap-time trajectory optimizer for TeamSport Docklands that computes the fastest 3D racing line across ground and mezzanine decks. Models warm and cold tyre grip regimes with live speed, lateral G, and elevation telemetry.
+                Built a CasADi + IPOPT minimum-lap-time racing line solver and interactive 3D WebGL Driver POV map for TeamSport Docklands (BIZ EcoVolt GT). Models ground and mezzanine decks across warm and cold tyre grip regimes with live speed, lateral G, and elevation telemetry.
               </p>
               <div class="system-card-metrics">
                 <div class="system-metric">
@@ -471,6 +471,7 @@
                 <span class="spec-pill">Python</span>
                 <span class="spec-pill">CasADi</span>
                 <span class="spec-pill">IPOPT</span>
+                <span class="spec-pill">WebGL</span>
                 <span class="spec-pill">NumPy</span>
                 <span class="spec-pill">Node.js</span>
               </div>
@@ -847,7 +848,7 @@
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">burrowing-robot-cad</span>
-              <span class="archive-desc">Complete v6.1 CAD &amp; fabrication package for UCL COMP0205: 25 STL parts, Bambu Lab .3mf plates, laser-cut DXF profiles, Fusion 360 Python scripts, and assembly manual.</span>
+              <span class="archive-desc">Complete v6.1 CAD &amp; fabrication package for UCL COMP0205: 25 STL parts, Bambu Lab .3mf plates, laser-cut DXF profiles, Fusion 360 scripts, assembly manual, and physical prototype/sand-box trial photos.</span>
             </div>
             <span class="archive-domain">Mechanical CAD / v6.1</span>
             <span class="archive-stack">Fusion 360 · Python · STL · DXF</span>
@@ -883,10 +884,10 @@
                 Karting Track Racing Line Solver (karting-track-line-solver)
                 <span class="wip-badge">[WIP]</span>
               </span>
-              <span class="archive-desc">3D geometry &amp; CasADi 3.8.2 / IPOPT minimum-lap-time racing line optimizer (N = 416 nodes, 3.5 m mezzanine ramps, 42.18 s warm lap) for TeamSport Docklands.</span>
+              <span class="archive-desc">CasADi 3.8.2 / IPOPT minimum-lap-time racing line solver &amp; interactive 3D WebGL Driver POV map (BIZ EcoVolt GT, N = 416 nodes, 3.5 m mezzanine ramps, 42.18 s warm lap) for TeamSport Docklands.</span>
             </div>
             <span class="archive-domain">Optimal Control / OCP</span>
-            <span class="archive-stack">Python · CasADi · IPOPT · NumPy · Node.js</span>
+            <span class="archive-stack">Python · CasADi · IPOPT · WebGL · Node.js</span>
             <a class="archive-link" href="https://github.com/HMAmmaar/karting-track-line-solver" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
@@ -908,10 +909,10 @@
                 Allergen Scan (allergenscan)
                 <span class="wip-badge">[WIP]</span>
               </span>
-              <span class="archive-desc">Mobile-first, evidence-based allergen and halal menu verification aid with modular TypeScript architecture.</span>
+              <span class="archive-desc">Mobile-first, evidence-based allergen and halal menu aid featuring a tested safety engine (23 Vitest specs) and Google Places API (New) venue discovery, details, and photo proxy.</span>
             </div>
             <span class="archive-domain">Applied Software</span>
-            <span class="archive-stack">TypeScript · Next.js · Vitest</span>
+            <span class="archive-stack">TypeScript · Next.js · Google Places API · Vitest</span>
             <a class="archive-link" href="https://github.com/HMAmmaar/allergenscan" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 

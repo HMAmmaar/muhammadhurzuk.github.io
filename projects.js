@@ -122,13 +122,13 @@ const FEATURED_SYSTEMS = [
     domain: "Optimal Control · CasADi & IPOPT",
     title: "Karting Track Line Solver",
     summary:
-      "Built a minimum-lap-time trajectory optimizer for TeamSport Docklands that computes the fastest 3D racing line across ground and mezzanine decks. Models warm and cold tyre grip regimes with live speed, lateral G, and elevation telemetry.",
+      "Built a CasADi + IPOPT minimum-lap-time racing line solver and interactive 3D WebGL Driver POV map for TeamSport Docklands (BIZ EcoVolt GT). Models ground and mezzanine decks across warm and cold tyre grip regimes with live speed, lateral G, and elevation telemetry.",
     metrics: [
       { k: "Solver", v: "CasADi IPOPT" },
       { k: "Optimal lap", v: "42.18 s warm" },
       { k: "Discretization", v: "416 nodes · 3D" }
     ],
-    stack: ["Python", "CasADi", "IPOPT", "NumPy", "Node.js"],
+    stack: ["Python", "CasADi", "IPOPT", "WebGL", "NumPy", "Node.js"],
     media: {
       type: "video",
       src: "assets/karting-line-solver.webm",
@@ -198,7 +198,7 @@ const REPOSITORY_INDEX = [
     category: "hardware",
     name: "burrowing-robot-cad",
     description:
-      "Complete v6.1 CAD & fabrication package for UCL COMP0205: 25 STL parts, Bambu Lab .3mf plates, laser-cut DXF profiles, Fusion 360 Python scripts, and assembly manual.",
+      "Complete v6.1 CAD & fabrication package for UCL COMP0205: 25 STL parts, Bambu Lab .3mf plates, laser-cut DXF profiles, Fusion 360 scripts, assembly manual, and physical prototype/sand-box trial photos.",
     domain: "Mechanical CAD / v6.1",
     stack: "Fusion 360 · Python · STL · DXF",
     url: "https://github.com/HMAmmaar/burrowing-robot-cad",
@@ -249,9 +249,9 @@ const REPOSITORY_INDEX = [
     name: "Karting Track Racing Line Solver (karting-track-line-solver)",
     wip: true,
     description:
-      "3D geometry & CasADi 3.8.2 / IPOPT minimum-lap-time racing line optimizer (N = 416 nodes, 3.5 m mezzanine ramps, 42.18 s warm lap) for TeamSport Docklands.",
+      "CasADi 3.8.2 / IPOPT minimum-lap-time racing line solver & interactive 3D WebGL Driver POV map (BIZ EcoVolt GT, N = 416 nodes, 3.5 m mezzanine ramps, 42.18 s warm lap) for TeamSport Docklands.",
     domain: "Optimal Control / OCP",
-    stack: "Python · CasADi · IPOPT · NumPy · Node.js",
+    stack: "Python · CasADi · IPOPT · WebGL · Node.js",
     url: "https://github.com/HMAmmaar/karting-track-line-solver",
     media: {
       type: "video",
@@ -282,9 +282,9 @@ const REPOSITORY_INDEX = [
     name: "Allergen Scan (allergenscan)",
     wip: true,
     description:
-      "Mobile-first, evidence-based allergen and halal menu verification aid with modular TypeScript architecture.",
+      "Mobile-first, evidence-based allergen and halal menu aid featuring a tested safety engine (23 Vitest specs) and Google Places API (New) venue discovery, details, and photo proxy.",
     domain: "Applied Software",
-    stack: "TypeScript · Next.js · Vitest",
+    stack: "TypeScript · Next.js · Google Places API · Vitest",
     url: "https://github.com/HMAmmaar/allergenscan",
     media: null
   },
