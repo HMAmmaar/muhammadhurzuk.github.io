@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="robots" content="noindex, nofollow">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
   <title>Muhammad Hurzuk | Robotics &amp; AI Engineering Portfolio</title>
   <meta name="description" content="Engineering portfolio of Muhammad Hurzuk (MEng Robotics & AI, UCL): mechanical burrowing robotics, MuJoCo granular physics, autonomous legged fleets, C11 pathfinding, and CAD.">
   <meta property="og:type" content="website">
@@ -21,8 +21,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="tokens.css?v=9">
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="tokens.css?v=10">
+  <link rel="stylesheet" href="styles.css?v=10">
 
   <!-- Lenis + GSAP 3.15.0 Suite via jsDelivr CDN -->
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js" defer></script>
@@ -32,14 +32,14 @@
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/DrawSVGPlugin.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/ScrambleTextPlugin.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/Flip.min.js" defer></script>
-  <script src="projects.js?v=9" defer></script>
-  <script src="motion.js?v=9" defer></script>
+  <script src="projects.js?v=10" defer></script>
+  <script src="motion.js?v=10" defer></script>
 </head>
 <body id="top">
   <a class="skip-link" href="#main-content">Skip to content</a>
 
-  <!-- Live 4-Scene Section-Adaptive Background Canvas (LiDAR / RFT Vectors / PCB Bus / Sand Wake) -->
-  <canvas id="bg-circuit-canvas" class="bg-circuit-canvas" aria-hidden="true"></canvas>
+  <!-- Live GPU WebGL Background (@paper-design/shaders NeuroNoise) -->
+  <div id="bg-shader-mount" class="bg-circuit-canvas" aria-hidden="true"></div>
 
   <!-- Subtle Fixed SVG Film Grain Overlay -->
   <div class="film-grain" aria-hidden="true"></div>
@@ -727,7 +727,7 @@
             </div>
 
             <div class="timeline-list">
-              <article class="timeline-item">
+              <article class="timeline-item" data-channel="blue">
                 <span class="timeline-node" aria-hidden="true"></span>
                 <div class="timeline-meta">
                   <span class="timeline-year">2026 – 2030</span>
@@ -740,7 +740,7 @@
                 </p>
               </article>
 
-              <article class="timeline-item">
+              <article class="timeline-item" data-channel="yellow">
                 <span class="timeline-node" aria-hidden="true"></span>
                 <div class="timeline-meta">
                   <span class="timeline-year">2026</span>
@@ -753,7 +753,7 @@
                 </p>
               </article>
 
-              <article class="timeline-item">
+              <article class="timeline-item" data-channel="green">
                 <span class="timeline-node" aria-hidden="true"></span>
                 <div class="timeline-meta">
                   <span class="timeline-year">2026</span>
@@ -766,7 +766,7 @@
                 </p>
               </article>
 
-              <article class="timeline-item">
+              <article class="timeline-item" data-channel="red">
                 <span class="timeline-node" aria-hidden="true"></span>
                 <div class="timeline-meta">
                   <span class="timeline-year">2022 – 2026</span>
@@ -782,7 +782,7 @@
                 </a>
               </article>
 
-              <article class="timeline-item">
+              <article class="timeline-item" data-channel="blue">
                 <span class="timeline-node" aria-hidden="true"></span>
                 <div class="timeline-meta">
                   <span class="timeline-year">2022 – 2026</span>
@@ -844,7 +844,7 @@
             <span style="text-align: right;">Source</span>
           </div>
 
-          <article class="archive-row" data-category="hardware" data-repo-key="burrowing-robot-cad">
+          <article class="archive-row" data-category="hardware" data-channel="yellow" data-repo-key="burrowing-robot-cad">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">burrowing-robot-cad</span>
@@ -855,7 +855,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/burrowing-robot-cad" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="robotics" data-repo-key="granular_mujoco">
+          <article class="archive-row" data-category="robotics" data-channel="yellow" data-repo-key="granular_mujoco">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">granular_mujoco (mujoco_sand_sim)</span>
@@ -866,7 +866,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/mujoco_sand_sim" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="robotics" data-repo-key="spot-fleet">
+          <article class="archive-row" data-category="robotics" data-channel="blue" data-repo-key="spot-fleet">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">Spot-Litter-Picking-Robot</span>
@@ -877,7 +877,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/Spot-Litter-Picking-Robot" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="algorithms" data-repo-key="karting-line-solver">
+          <article class="archive-row" data-category="algorithms" data-channel="green" data-repo-key="karting-line-solver">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">
@@ -891,7 +891,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/karting-track-line-solver" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="algorithms" data-repo-key="relic-rush">
+          <article class="archive-row" data-category="algorithms" data-channel="red" data-repo-key="relic-rush">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">Relic Rush</span>
@@ -902,7 +902,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/Relic-Rush-Assesment-5" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="software" data-repo-key="allergenscan">
+          <article class="archive-row" data-category="software" data-channel="red" data-repo-key="allergenscan">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">
@@ -916,7 +916,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/allergenscan" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="software" data-repo-key="buildscout">
+          <article class="archive-row" data-category="software" data-channel="red" data-repo-key="buildscout">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">BuildScout</span>
@@ -927,7 +927,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/BuildScout" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="hardware" data-repo-key="cad-projects">
+          <article class="archive-row" data-category="hardware" data-channel="yellow" data-repo-key="cad-projects">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">CAD-projects</span>
@@ -938,7 +938,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/CAD-projects" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="algorithms" data-repo-key="f1-simulator">
+          <article class="archive-row" data-category="algorithms" data-channel="green" data-repo-key="f1-simulator">
             <span class="archive-year">2026</span>
             <div class="archive-main">
               <span class="archive-name">Python-F1-Car-Simulator-</span>
@@ -949,7 +949,7 @@
             <a class="archive-link" href="https://github.com/HMAmmaar/Python-F1-Car-Simulator-" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </article>
 
-          <article class="archive-row" data-category="robotics" data-repo-key="x-drive">
+          <article class="archive-row" data-category="robotics" data-channel="blue" data-repo-key="x-drive">
             <span class="archive-year">2025</span>
             <div class="archive-main">
               <span class="archive-name">Science-Fair-2025</span>

@@ -13,37 +13,29 @@
   const CHANNELS = ["#2D8CFF", "#F5C400", "#22D36B", "#FF3B30"];
 
   /* ------------------------------------------------------------------------
-     4-Scene Section-Adaptive Background Engine (#bg-circuit-canvas)
-     Hero/Flagship: 3D LiDAR Terrain
-     Projects (#systems): Interactive RFT Vector / Force Field
-     Experience (#timeline): Live 4-Channel PCB Signal-Bus
-     Repositories & Footer (#archive / #contact): Granular Sand Wake Field
+     GPU WebGL Background Engine (@paper-design/shaders@0.0.82 NeuroNoise)
+     Smooth section-aware 4-channel dark tinting + subtle scroll/cursor drift
      ------------------------------------------------------------------------ */
-  const initAdaptiveBackground = (isReducedMotion = false, gsapLib = null) => {
-    const canvas = document.getElementById("bg-circuit-canvas");
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+  const initPaperShaderBackground = (isReducedMotion = false, gsapLib = null) => {
+    const host = document.getElementById("bg-shader-mount");
+    if (!host) return;
 
-    const hexToRgb = (hex) => {
-      const h = hex.replace("#", "");
-      return [
-        parseInt(h.slice(0, 2), 16),
-        parseInt(h.slice(2, 4), 16),
-        parseInt(h.slice(4, 6), 16)
-      ];
-    };
-    const channelRgb = CHANNELS.map(hexToRgb);
+    const SHADER_CDN = "https://cdn.jsdelivr.net/npm/@paper-design/shaders@0.0.82/dist/index.js";
+    let ready = false;
+    let initError = null;
+    let activeSection = "hero";
+    let updates = 0;
 
-    const createRng = (seed) => {
-      let a = seed >>> 0;
-      return () => {
-        a |= 0;
-        a = (a + 0x6d2b79f5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      };
+    window.__BG_SHADER__ = {
+      getStats: () => ({
+        library: "@paper-design/shaders@0.0.82",
+        shader: "neuro-noise",
+        ready,
+        error: initError,
+        section: activeSection,
+        updates,
+        hasCanvas: !!host.querySelector("canvas")
+      })
     };
 
     const smoothstep = (edge0, edge1, x) => {
@@ -51,883 +43,318 @@
       return t * t * (3 - 2 * t);
     };
 
-    // 4-channel hypsometric elevation LUT (Blue -> Green -> Yellow -> Red)
-    const RAMP = [
-      [0.0, 45, 140, 255],
-      [0.34, 34, 211, 107],
-      [0.72, 245, 196, 0],
-      [1.0, 255, 59, 48]
-    ];
-    const sampleRamp = (t) => {
-      const u = Math.max(0, Math.min(1, t));
-      for (let i = 1; i < RAMP.length; i++) {
-        if (u <= RAMP[i][0]) {
-          const a = RAMP[i - 1];
-          const b = RAMP[i];
-          const f = (u - a[0]) / (b[0] - a[0] || 1);
-          return [
-            Math.round(a[1] + (b[1] - a[1]) * f),
-            Math.round(a[2] + (b[2] - a[2]) * f),
-            Math.round(a[3] + (b[3] - a[3]) * f)
-          ];
+    (async () => {
+      try {
+        const mod = await import(SHADER_CDN);
+        const {
+          ShaderMount,
+          neuroNoiseFragmentShader,
+          getShaderColorFromString,
+          ShaderFitOptions
+        } = mod;
+
+        if (!ShaderMount || !neuroNoiseFragmentShader || !getShaderColorFromString || !ShaderFitOptions) {
+          throw new Error("Missing expected exports from @paper-design/shaders@0.0.82");
         }
-      }
-      return [255, 59, 48];
-    };
-    const COLOR_LUT = Array.from({ length: 65 }, (_, i) => sampleRamp(i / 64));
 
-    // Shared viewport & input state
-    let width = 0;
-    let height = 0;
-    let dpr = 1;
-    let isMobile = false;
-    let frames = 0;
-    let simTime = 0;
-    let lastTime = performance.now();
-    let lastScrollY = window.scrollY || 0;
-    let scrollDelta = 0;
-    let scrollY = lastScrollY;
-    let scrollTilt = 0;
+        const PALETTES = {
+          hero: {
+            mid: getShaderColorFromString("#10366E"),
+            front: getShaderColorFromString("#2D8CFF")
+          },
+          flagship: {
+            mid: getShaderColorFromString("#523F06"),
+            front: getShaderColorFromString("#D9AC00")
+          },
+          systems: {
+            mid: getShaderColorFromString("#0B4728"),
+            front: getShaderColorFromString("#22D36B")
+          },
+          timeline: {
+            mid: getShaderColorFromString("#123A70"),
+            front: getShaderColorFromString("#2D8CFF")
+          },
+          archive: {
+            mid: getShaderColorFromString("#4D171A"),
+            front: getShaderColorFromString("#DE3F36")
+          }
+        };
 
-    let pointerX = -9999;
-    let pointerY = -9999;
-    let pointerNX = 0;
-    let pointerNY = 0.55;
-    let pointerActive = false;
+        const curMid = [...PALETTES.hero.mid];
+        const curFront = [...PALETTES.hero.front];
+        let curOffX = 0;
+        let curOffY = 0;
+        let pointerNX = 0;
+        let pointerNY = 0;
+        let lastTime = performance.now();
 
-    const weights = { lidar: 1, vectors: 0, pcb: 0, sand: 0 };
-    let dominant = "lidar";
+        const isMobile = window.innerWidth < 768;
+        const initialUniforms = {
+          u_colorFront: [...PALETTES.hero.front],
+          u_colorMid: [...PALETTES.hero.mid],
+          u_colorBack: getShaderColorFromString("#050608"),
+          u_brightness: 0.08,
+          u_contrast: 0.34,
+          u_fit: ShaderFitOptions.cover,
+          u_scale: isMobile ? 0.95 : 1.15,
+          u_rotation: 0,
+          u_originX: 0.5,
+          u_originY: 0.5,
+          u_offsetX: 0,
+          u_offsetY: 0,
+          u_worldWidth: 0,
+          u_worldHeight: 0
+        };
 
-    // Section anchors cached lazily
-    const elSystems = document.getElementById("systems");
-    const elTimeline = document.getElementById("timeline");
-    const elArchive = document.getElementById("archive");
+        const mount = new ShaderMount(
+          host,
+          neuroNoiseFragmentShader,
+          initialUniforms,
+          undefined,
+          isReducedMotion ? 0 : 0.32,
+          12000,
+          Math.min(window.devicePixelRatio || 1, 1.5),
+          1920 * 1080
+        );
 
-    // --- Scene 0: LiDAR State ---
-    let lidarCols = 42;
-    let lidarRows = 30;
-    const lidarStepX = 1.15;
-    const lidarStepZ = 1.25;
-    const lidarZNear = 3.2;
-    let bufSX = new Float32Array(0);
-    let bufSY = new Float32Array(0);
-    let bufDepth = new Float32Array(0);
-    let bufHNorm = new Float32Array(0);
-    let bufScan = new Float32Array(0);
-    let bufCursor = new Float32Array(0);
-    let bufFade = new Float32Array(0);
-    let lidarYaw = 0;
-    let lidarPitch = 0.22;
-    let probeWX = 0;
-    let probeWZ = 14;
-    let lastAutoScan = -3.0;
-    let lastScrollScan = -10;
-    const lidarScans = [];
+        const elFlagship = document.getElementById("flagship");
+        const elSystems = document.getElementById("systems");
+        const elTimeline = document.getElementById("timeline");
+        const elArchive = document.getElementById("archive");
 
-    // --- Scene 1: RFT Vector Field State ---
-    const vecWaves = [];
+        const computeTarget = () => {
+          const vh = Math.max(window.innerHeight, 360);
+          const midY = vh * 0.5;
+          const band = Math.max(160, vh * 0.28);
 
-    // --- Scene 2: PCB Signal-Bus State ---
-    let pcbTileH = 1100;
-    let pcbRoutes = [];
-    let pcbPackets = [];
-    let pcbRings = [];
-    let pcbBoost = 1;
+          const topFlag = elFlagship ? elFlagship.getBoundingClientRect().top : vh * 2;
+          const topSys = elSystems ? elSystems.getBoundingClientRect().top : vh * 4;
+          const topTl = elTimeline ? elTimeline.getBoundingClientRect().top : vh * 6;
+          const topArch = elArchive ? elArchive.getBoundingClientRect().top : vh * 8;
 
-    // --- Scene 3: Granular Sand Wake State ---
-    let grains = [];
-    const sandRipples = [];
+          const wFlag = smoothstep(-band, band, midY - topFlag);
+          const wSys = smoothstep(-band, band, midY - topSys);
+          const wTl = smoothstep(-band, band, midY - topTl);
+          const wArch = smoothstep(-band, band, midY - topArch);
 
-    const getElevation = (wx, wz, t) => {
-      const h1 = Math.sin(wx * 0.21 + wz * 0.14) * 1.35;
-      const h2 = Math.cos(wx * 0.13 - wz * 0.24 + t * 0.22) * 0.95;
-      const h3 = Math.sin(wx * 0.34 - wz * 0.28 + t * 0.16) * 0.42;
-      const h4 = Math.cos(Math.hypot(wx * 0.11, (((wz % 42) + 42) % 42) * 0.09) - t * 0.18) * 0.48;
-      return h1 + h2 + h3 + h4;
-    };
+          const weights = {
+            hero: Math.max(0, 1 - wFlag),
+            flagship: Math.max(0, wFlag - wSys),
+            systems: Math.max(0, wSys - wTl),
+            timeline: Math.max(0, wTl - wArch),
+            archive: Math.max(0, wArch)
+          };
 
-    const spawnLidarScan = (wx, wz) => {
-      if (lidarScans.length >= 4) lidarScans.shift();
-      lidarScans.push({ wx, wz, age: 0, life: 3.2, maxR: 36 });
-    };
+          let sumW = 0;
+          const targetMid = [0, 0, 0, 0];
+          const targetFront = [0, 0, 0, 0];
+          let domKey = "hero";
+          let domW = -1;
 
-    const buildPcbScene = () => {
-      pcbTileH = Math.max(height * 1.4, 980);
-      const rng = createRng(isMobile ? 202607 : 202614);
-      const routeCount = isMobile ? 8 : 16;
-      pcbRoutes = [];
+          Object.keys(weights).forEach((key) => {
+            const w = weights[key];
+            if (w > domW) {
+              domW = w;
+              domKey = key;
+            }
+            if (w <= 0) return;
+            sumW += w;
+            const p = PALETTES[key];
+            for (let c = 0; c < 4; c++) {
+              targetMid[c] += p.mid[c] * w;
+              targetFront[c] += p.front[c] * w;
+            }
+          });
 
-      const addRouteMeta = (pts, chIdx) => {
-        const cum = [0];
-        let total = 0;
-        let minX = pts[0][0];
-        let maxX = pts[0][0];
-        let minY = pts[0][1];
-        let maxY = pts[0][1];
-        for (let i = 1; i < pts.length; i++) {
-          total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-          cum.push(total);
-          if (pts[i][0] < minX) minX = pts[i][0];
-          if (pts[i][0] > maxX) maxX = pts[i][0];
-          if (pts[i][1] < minY) minY = pts[i][1];
-          if (pts[i][1] > maxY) maxY = pts[i][1];
+          if (sumW > 0) {
+            for (let c = 0; c < 4; c++) {
+              targetMid[c] /= sumW;
+              targetFront[c] /= sumW;
+            }
+          } else {
+            for (let c = 0; c < 4; c++) {
+              targetMid[c] = PALETTES.hero.mid[c];
+              targetFront[c] = PALETTES.hero.front[c];
+            }
+          }
+
+          activeSection = domKey;
+          const docMax = Math.max(1, document.documentElement.scrollHeight - vh);
+          const scrollProgress = Math.max(0, Math.min(1, (window.scrollY || 0) / docMax));
+
+          return {
+            targetMid,
+            targetFront,
+            targetOffX: finePointer && !isReducedMotion ? pointerNX * 0.06 : 0,
+            targetOffY: scrollProgress * 0.42 + (finePointer && !isReducedMotion ? pointerNY * 0.04 : 0)
+          };
+        };
+
+        const stepUniforms = (instant = false) => {
+          const now = performance.now();
+          const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+          lastTime = now;
+
+          const lerpF = instant ? 1 : Math.min(1, dt * 4.5);
+          const { targetMid, targetFront, targetOffX, targetOffY } = computeTarget();
+
+          let maxDelta = 0;
+          for (let c = 0; c < 4; c++) {
+            const dm = (targetMid[c] - curMid[c]) * lerpF;
+            const df = (targetFront[c] - curFront[c]) * lerpF;
+            curMid[c] += dm;
+            curFront[c] += df;
+            if (Math.abs(dm) > maxDelta) maxDelta = Math.abs(dm);
+            if (Math.abs(df) > maxDelta) maxDelta = Math.abs(df);
+          }
+
+          const dox = (targetOffX - curOffX) * lerpF;
+          const doy = (targetOffY - curOffY) * lerpF;
+          curOffX += dox;
+          curOffY += doy;
+          if (Math.abs(dox) > maxDelta) maxDelta = Math.abs(dox);
+          if (Math.abs(doy) > maxDelta) maxDelta = Math.abs(doy);
+
+          if (instant || maxDelta > 0.0005) {
+            mount.setUniformValues({
+              u_colorMid: [...curMid],
+              u_colorFront: [...curFront],
+              u_offsetX: curOffX,
+              u_offsetY: curOffY
+            });
+            updates += 1;
+          }
+        };
+
+        ready = true;
+        stepUniforms(true);
+
+        let resizeTimer = null;
+        window.addEventListener("resize", () => {
+          if (resizeTimer) clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(() => {
+            mount.setUniformValues({
+              u_scale: window.innerWidth < 768 ? 0.95 : 1.15
+            });
+            updates += 1;
+            if (isReducedMotion) stepUniforms(true);
+          }, 160);
+        });
+
+        if (isReducedMotion) {
+          let queued = false;
+          window.addEventListener(
+            "scroll",
+            () => {
+              if (queued) return;
+              queued = true;
+              requestAnimationFrame(() => {
+                queued = false;
+                stepUniforms(true);
+              });
+            },
+            { passive: true }
+          );
+          return;
         }
-        if (total < 120) return;
-        pcbRoutes.push({ pts, cum, total, chIdx, rgb: channelRgb[chIdx], minX, maxX, minY, maxY });
-      };
 
-      const vertCount = isMobile ? 5 : 9;
-      for (let i = 0; i < vertCount; i++) {
-        const side = i % 2 === 0 ? 0 : 1;
-        let x0;
-        if (isMobile) {
-          const lanes = [0.055, 0.14, 0.86, 0.945, 0.52];
-          x0 = width * lanes[i % lanes.length];
-        } else if (i < 6) {
-          x0 = width * (side === 0 ? 0.035 + Math.floor(i / 2) * 0.055 : 0.965 - Math.floor(i / 2) * 0.055);
+        if (finePointer) {
+          window.addEventListener(
+            "pointermove",
+            (e) => {
+              const w = Math.max(window.innerWidth, 1);
+              const h = Math.max(window.innerHeight, 1);
+              pointerNX = (e.clientX / w) * 2 - 1;
+              pointerNY = (e.clientY / h) * 2 - 1;
+            },
+            { passive: true }
+          );
+          window.addEventListener("pointerleave", () => {
+            pointerNX = 0;
+            pointerNY = 0;
+          });
+        }
+
+        const tick = () => {
+          if (document.hidden) {
+            lastTime = performance.now();
+            return;
+          }
+          stepUniforms(false);
+        };
+
+        if (gsapLib && gsapLib.ticker) {
+          gsapLib.ticker.add(tick);
         } else {
-          x0 = width * (0.28 + (i - 6) * 0.22);
+          const rafLoop = () => {
+            tick();
+            requestAnimationFrame(rafLoop);
+          };
+          requestAnimationFrame(rafLoop);
         }
-        const jog = (side === 0 ? 1 : -1) * (24 + rng() * (isMobile ? 28 : 56));
-        const yA = pcbTileH * (0.14 + rng() * 0.2);
-        const yB = yA + Math.abs(jog);
-        const yC = pcbTileH * (0.56 + rng() * 0.16);
-        const yD = yC + Math.abs(jog);
-        addRouteMeta([[x0, 0], [x0, yA], [x0 + jog, yB], [x0 + jog, yC], [x0, yD], [x0, pcbTileH]], i % CHANNELS.length);
+      } catch (err) {
+        initError = err && err.message ? String(err.message) : String(err);
       }
+    })();
+  };
 
-      const horizCount = routeCount - vertCount;
-      for (let j = 0; j < horizCount; j++) {
-        const bandY = ((j + 0.55) / horizCount) * pcbTileH;
-        const leftToRight = j % 2 === 0;
-        const dir = leftToRight ? 1 : -1;
-        const startX = leftToRight ? -10 : width + 10;
-        const endX = leftToRight ? width + 10 : -10;
-        const x1 = width * (leftToRight ? 0.2 + rng() * 0.16 : 0.8 - rng() * 0.16);
-        const step = (rng() > 0.5 ? 1 : -1) * (26 + rng() * (isMobile ? 24 : 44));
-        const x2 = x1 + dir * Math.abs(step);
-        const x3 = width * (leftToRight ? 0.62 + rng() * 0.18 : 0.38 - rng() * 0.18);
-        const x4 = x3 + dir * Math.abs(step);
-        addRouteMeta([[startX, bandY], [x1, bandY], [x2, bandY + step], [x3, bandY + step], [x4, bandY], [endX, bandY]], (j + 1) % CHANNELS.length);
-      }
-
-      const packetCount = isMobile ? 10 : 18;
-      pcbPackets = [];
-      for (let k = 0; k < packetCount; k++) {
-        const routeIdx = k % pcbRoutes.length;
-        const r = pcbRoutes[routeIdx];
-        const dist = rng() * r.total;
-        pcbPackets.push({ routeIdx, dist, prevDist: dist, speed: 68 + rng() * 82, trail: 68 + rng() * 44, dir: k % 3 === 0 ? -1 : 1 });
-      }
-      pcbRings = [];
-    };
-
-    const buildSandScene = () => {
-      const rng = createRng(isMobile ? 90421 : 90488);
-      const count = isMobile ? 95 : 190;
-      grains = [];
-      for (let i = 0; i < count; i++) {
-        const isTracer = rng() < 0.22;
-        const chIdx = Math.floor(rng() * CHANNELS.length);
-        const baseVx = (rng() - 0.5) * 14;
-        const baseVy = 6 + rng() * 14;
-        grains.push({
-          x: rng() * width,
-          y: rng() * height,
-          vx: baseVx,
-          vy: baseVy,
-          baseVx,
-          baseVy,
-          r: isTracer ? 1.7 + rng() * 0.9 : 1.2 + rng() * 1.1,
-          isTracer,
-          rgb: isTracer ? channelRgb[chIdx] : [186, 198, 214],
-          baseAlpha: isTracer ? 0.52 + rng() * 0.24 : 0.28 + rng() * 0.16,
-          energy: 0
-        });
-      }
-    };
-
-    const resize = () => {
-      width = Math.max(window.innerWidth, 320);
-      height = Math.max(window.innerHeight, 360);
-      isMobile = width < 768;
-
-      lidarCols = isMobile ? 24 : 42;
-      lidarRows = isMobile ? 24 : 30;
-      const vCount = lidarCols * lidarRows;
-      bufSX = new Float32Array(vCount);
-      bufSY = new Float32Array(vCount);
-      bufDepth = new Float32Array(vCount);
-      bufHNorm = new Float32Array(vCount);
-      bufScan = new Float32Array(vCount);
-      bufCursor = new Float32Array(vCount);
-      bufFade = new Float32Array(vCount);
-
-      dpr = Math.min(window.devicePixelRatio || 1, 1.75);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      buildPcbScene();
-      buildSandScene();
-    };
-
-    const computeTargetWeights = () => {
-      const mid = height * 0.5;
-      const band = Math.max(180, height * 0.28);
-      const sysTop = elSystems ? elSystems.getBoundingClientRect().top : height * 3;
-      const tlTop = elTimeline ? elTimeline.getBoundingClientRect().top : height * 6;
-      const archTop = elArchive ? elArchive.getBoundingClientRect().top : height * 9;
-
-      const wSys = smoothstep(-band, band, mid - sysTop);
-      const wTl = smoothstep(-band, band, mid - tlTop);
-      const wArch = smoothstep(-band, band, mid - archTop);
-
-      return {
-        lidar: Math.max(0, 1 - wSys),
-        vectors: Math.max(0, wSys - wTl),
-        pcb: Math.max(0, wTl - wArch),
-        sand: Math.max(0, wArch)
-      };
-    };
-
-    // --- Draw Scene 0: 3D LiDAR Terrain ---
-    const drawLidarScene = (dtSec, weight) => {
-      if (!isReducedMotion && dtSec > 0) {
-        const zTravelNow = scrollY * 0.014 + simTime * 0.55;
-        if (simTime - lastAutoScan >= 4.2) {
-          lastAutoScan = simTime;
-          spawnLidarScan(0, zTravelNow + 14);
-        }
-        if (Math.abs(scrollDelta) > 16 && simTime - lastScrollScan >= 0.65) {
-          lastScrollScan = simTime;
-          spawnLidarScan(0, zTravelNow + 16);
-        }
-        for (let i = lidarScans.length - 1; i >= 0; i--) {
-          lidarScans[i].age += dtSec;
-          if (lidarScans[i].age >= lidarScans[i].life) lidarScans.splice(i, 1);
-        }
-      }
-
-      const docMax = Math.max(1, document.documentElement.scrollHeight - height);
-      const scrollProgress = Math.max(0, Math.min(1, scrollY / docMax));
-      const zTravel = scrollY * 0.014 + (isReducedMotion ? 0 : simTime * 0.55);
-      const rowOffset = ((zTravel % lidarStepZ) + lidarStepZ) % lidarStepZ;
-      const baseRowIdx = Math.floor(zTravel / lidarStepZ);
-      const zFar = lidarZNear + (lidarRows - 1) * lidarStepZ;
-
-      const targetYaw = finePointer && pointerActive && !isReducedMotion ? pointerNX * 0.14 : 0;
-      const targetPitch = (isMobile ? 0.21 : 0.23) + scrollProgress * 0.14;
-      const lerpF = dtSec > 0 ? Math.min(1, dtSec * 4.5) : 1;
-      lidarYaw += (targetYaw - lidarYaw) * lerpF;
-      lidarPitch += (targetPitch - lidarPitch) * lerpF;
-
-      const targetProbeWX = pointerNX * ((lidarCols - 1) * lidarStepX * 0.44);
-      const targetProbeWZ = zTravel + lidarZNear + (1 - Math.max(0.1, Math.min(0.95, pointerNY))) * (zFar - lidarZNear) * 0.78;
-      probeWX += (targetProbeWX - probeWX) * lerpF;
-      probeWZ += (targetProbeWZ - probeWZ) * lerpF;
-
-      const cosY = Math.cos(lidarYaw);
-      const sinY = Math.sin(lidarYaw);
-      const cosP = Math.cos(lidarPitch);
-      const sinP = Math.sin(lidarPitch);
-      const camY = isMobile ? 5.6 : 5.4;
-      const focal = isMobile ? width * 1.12 : Math.min(width, height) * 1.08;
-      const horizonY = height * (isMobile ? 0.34 : 0.31);
-      const halfSpanX = ((lidarCols - 1) * lidarStepX) * 0.5;
-      const worldTime = isReducedMotion ? 0 : simTime;
-
-      for (let row = 0; row < lidarRows; row++) {
-        const wzRel = lidarZNear + row * lidarStepZ - rowOffset;
-        const wz = (baseRowIdx + row) * lidarStepZ + lidarZNear;
-        const fade = (1 - smoothstep(zFar * 0.56, zFar * 0.98, wzRel)) * smoothstep(lidarZNear * 0.65, lidarZNear * 1.65, wzRel);
-        for (let col = 0; col < lidarCols; col++) {
-          const idx = row * lidarCols + col;
-          const wx = col * lidarStepX - halfSpanX;
-          let h = getElevation(wx, wz, worldTime);
-          let scanHit = 0;
-          for (let s = 0; s < lidarScans.length; s++) {
-            const sc = lidarScans[s];
-            const band = Math.abs(Math.hypot(wx - sc.wx, wz - sc.wz) - (sc.age / sc.life) * sc.maxR);
-            if (band < 2.1) {
-              const hit = (1 - band / 2.1) * (1 - sc.age / sc.life);
-              if (hit > scanHit) scanHit = hit;
-            }
-          }
-          let cursorHit = 0;
-          if (finePointer && pointerActive && !isReducedMotion) {
-            const cdx = wx - probeWX;
-            const cdz = wz - probeWZ;
-            const cDistSq = cdx * cdx + cdz * cdz;
-            if (cDistSq < 33.64) {
-              const gauss = Math.exp(-cDistSq / 12.5);
-              h += 0.85 * gauss;
-              cursorHit = gauss;
-            }
-          }
-          const dy = camY - h;
-          const rx = wx * cosY - wzRel * sinY;
-          const rz1 = wx * sinY + wzRel * cosY;
-          const ry = dy * cosP - rz1 * sinP;
-          const pz = dy * sinP + rz1 * cosP;
-          if (pz <= 0.4) {
-            bufDepth[idx] = -1;
-            continue;
-          }
-          bufSX[idx] = width * 0.5 + (rx / pz) * focal;
-          bufSY[idx] = horizonY + (ry / pz) * focal;
-          bufDepth[idx] = pz;
-          bufHNorm[idx] = Math.max(0, Math.min(1, (h + 2.8) / 5.6));
-          bufScan[idx] = scanHit;
-          bufCursor[idx] = cursorHit;
-          bufFade[idx] = fade;
-        }
-      }
-
-      ctx.save();
-      ctx.globalAlpha = weight;
-      const skyGrad = ctx.createRadialGradient(width * 0.5, horizonY + height * 0.08, 20, width * 0.5, horizonY + height * 0.14, width * 0.65);
-      skyGrad.addColorStop(0, "rgba(45, 140, 255, 0.075)");
-      skyGrad.addColorStop(0.55, "rgba(34, 211, 107, 0.025)");
-      skyGrad.addColorStop(1, "rgba(5, 6, 8, 0)");
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, width, height);
-
-      ctx.lineJoin = "round";
-      ctx.lineCap = "round";
-      for (let row = lidarRows - 1; row >= 0; row--) {
-        for (let col = 0; col < lidarCols - 1; col++) {
-          const i0 = row * lidarCols + col;
-          const i1 = i0 + 1;
-          if (bufDepth[i0] <= 0 || bufDepth[i1] <= 0) continue;
-          const fade = (bufFade[i0] + bufFade[i1]) * 0.5;
-          if (fade < 0.02) continue;
-          const hNorm = (bufHNorm[i0] + bufHNorm[i1]) * 0.5;
-          const energy = Math.max((bufScan[i0] + bufScan[i1]) * 0.5, (bufCursor[i0] + bufCursor[i1]) * 0.5);
-          const rgb = COLOR_LUT[Math.round(hNorm * 64)];
-          ctx.beginPath();
-          ctx.moveTo(bufSX[i0], bufSY[i0]);
-          ctx.lineTo(bufSX[i1], bufSY[i1]);
-          ctx.strokeStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${Math.min(0.9, fade * (0.15 + hNorm * 0.15 + energy * 0.62)).toFixed(3)})`;
-          ctx.lineWidth = energy > 0.12 ? 1.55 : 0.95;
-          ctx.stroke();
-        }
-      }
-      for (let col = 0; col < lidarCols; col += 2) {
-        for (let row = lidarRows - 1; row > 0; row--) {
-          const i0 = row * lidarCols + col;
-          const i1 = (row - 1) * lidarCols + col;
-          if (bufDepth[i0] <= 0 || bufDepth[i1] <= 0) continue;
-          const fade = (bufFade[i0] + bufFade[i1]) * 0.5;
-          if (fade < 0.03) continue;
-          const hNorm = (bufHNorm[i0] + bufHNorm[i1]) * 0.5;
-          const energy = Math.max((bufScan[i0] + bufScan[i1]) * 0.5, (bufCursor[i0] + bufCursor[i1]) * 0.5);
-          const rgb = COLOR_LUT[Math.round(hNorm * 64)];
-          ctx.beginPath();
-          ctx.moveTo(bufSX[i0], bufSY[i0]);
-          ctx.lineTo(bufSX[i1], bufSY[i1]);
-          ctx.strokeStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${Math.min(0.75, fade * (0.075 + hNorm * 0.075 + energy * 0.45)).toFixed(3)})`;
-          ctx.lineWidth = energy > 0.16 ? 1.25 : 0.75;
-          ctx.stroke();
-        }
-      }
-      for (let row = lidarRows - 1; row >= 0; row--) {
-        for (let col = 0; col < lidarCols; col++) {
-          const idx = row * lidarCols + col;
-          const pz = bufDepth[idx];
-          if (pz <= 0 || bufFade[idx] < 0.04) continue;
-          const sx = bufSX[idx];
-          const sy = bufSY[idx];
-          if (sx < -16 || sx > width + 16 || sy < -16 || sy > height + 16) continue;
-          const hNorm = bufHNorm[idx];
-          const energy = Math.max(bufScan[idx], bufCursor[idx]);
-          const rgb = COLOR_LUT[Math.round(hNorm * 64)];
-          const r = Math.max(0.95, Math.min(2.35, (focal / pz) * 0.022)) + energy * 1.1;
-          const alpha = Math.min(0.96, bufFade[idx] * (0.32 + hNorm * 0.34 + energy * 0.56));
-          if (energy > 0.08) {
-            ctx.beginPath();
-            ctx.arc(sx, sy, r * 2.35, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${(alpha * 0.22).toFixed(3)})`;
-            ctx.fill();
-          }
-          ctx.beginPath();
-          ctx.arc(sx, sy, r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha.toFixed(3)})`;
-          ctx.fill();
-        }
-      }
-      ctx.restore();
-    };
-
-    // --- Draw Scene 1: Interactive RFT Vector / Force Field ---
-    const drawVectorsScene = (dtSec, weight) => {
-      if (!isReducedMotion && dtSec > 0) {
-        const targetTilt = Math.max(-0.9, Math.min(0.9, scrollDelta * 0.018));
-        scrollTilt += (targetTilt - scrollTilt) * Math.min(1, dtSec * 8);
-        scrollTilt *= Math.max(0, 1 - dtSec * 2.5);
-        for (let i = vecWaves.length - 1; i >= 0; i--) {
-          vecWaves[i].age += dtSec;
-          if (vecWaves[i].age >= vecWaves[i].life) vecWaves.splice(i, 1);
-        }
-      }
-
-      const pitch = isMobile ? 44 : 52;
-      const offY = -((scrollY * 0.07) % pitch);
-      const t = isReducedMotion ? 0 : simTime;
-      const diagLen = width + height;
-      const mobileWavePos = ((t % 5.5) / 5.5) * diagLen;
-
-      ctx.save();
-      ctx.globalAlpha = weight;
-      ctx.lineCap = "round";
-
-      for (let gy = offY - pitch * 0.5; gy <= height + pitch; gy += pitch) {
-        for (let gx = pitch * 0.5; gx <= width + pitch * 0.5; gx += pitch) {
-          let angle = Math.sin(gx * 0.0042 + t * 0.55) * 1.15 + Math.cos(gy * 0.0048 - t * 0.42) * 1.15 + scrollTilt;
-          let energy = 0;
-
-          if (finePointer && pointerActive && !isReducedMotion) {
-            const dx = gx - pointerX;
-            const dy = gy - pointerY;
-            const dist = Math.hypot(dx, dy);
-            if (dist < 220) {
-              const p = 1 - dist / 220;
-              const eased = p * p * (3 - 2 * p);
-              const awayAngle = Math.atan2(dy, dx);
-              angle = angle * (1 - eased) + awayAngle * eased;
-              energy = Math.max(energy, eased);
-            }
-          } else if (!isReducedMotion) {
-            const diagD = Math.abs((gx + gy) - mobileWavePos);
-            if (diagD < 140) {
-              const w = (1 - diagD / 140) * 0.72;
-              energy = Math.max(energy, w);
-              angle += w * 0.55;
-            }
-          }
-
-          for (let w = 0; w < vecWaves.length; w++) {
-            const wv = vecWaves[w];
-            const ringR = (wv.age / wv.life) * wv.maxR;
-            const dx = gx - wv.x;
-            const dy = gy - wv.y;
-            const dist = Math.hypot(dx, dy);
-            const band = Math.abs(dist - ringR);
-            if (band < 72) {
-              const hit = (1 - band / 72) * (1 - wv.age / wv.life);
-              energy = Math.max(energy, hit);
-              angle += (Math.atan2(dy, dx) - angle) * hit * 0.85;
-            }
-          }
-
-          const len = (isMobile ? 10 : 12) + energy * 11;
-          const half = len * 0.5;
-          const cosA = Math.cos(angle);
-          const sinA = Math.sin(angle);
-          const x0 = gx - cosA * half;
-          const y0 = gy - sinA * half;
-          const x1 = gx + cosA * half;
-          const y1 = gy + sinA * half;
-
-          const normAngle = (((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2);
-          const rgb = COLOR_LUT[Math.round(normAngle * 64)];
-          const alpha = 0.2 + energy * 0.65;
-
-          ctx.beginPath();
-          ctx.moveTo(x0, y0);
-          ctx.lineTo(x1, y1);
-          ctx.strokeStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha.toFixed(3)})`;
-          ctx.lineWidth = energy > 0.2 ? 1.55 : 1.05;
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.arc(x1, y1, energy > 0.25 ? 1.9 : 1.25, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${Math.min(0.95, alpha + 0.14).toFixed(3)})`;
-          ctx.fill();
-        }
-      }
-      ctx.restore();
-    };
-
-    // --- Draw Scene 2: Live 4-Channel PCB Signal-Bus ---
-    const samplePcbRoute = (r, d) => {
-      const clamped = Math.max(0, Math.min(r.total, d));
-      for (let i = 1; i < r.cum.length; i++) {
-        if (clamped <= r.cum[i] || i === r.cum.length - 1) {
-          const segStart = r.cum[i - 1];
-          const t = (clamped - segStart) / (r.cum[i] - segStart || 1);
-          return [
-            r.pts[i - 1][0] + (r.pts[i][0] - r.pts[i - 1][0]) * t,
-            r.pts[i - 1][1] + (r.pts[i][1] - r.pts[i - 1][1]) * t
-          ];
-        }
-      }
-      return r.pts[0];
-    };
-
-    const drawPcbScene = (dtSec, weight) => {
-      if (!isReducedMotion && dtSec > 0) {
-        const targetBoost = Math.min(2.8, 1 + Math.abs(scrollDelta) * 0.045);
-        pcbBoost += (targetBoost - pcbBoost) * Math.min(1, dtSec * 8);
-        pcbBoost += (1 - pcbBoost) * Math.min(1, dtSec * 2.2);
-
-        for (let i = 0; i < pcbPackets.length; i++) {
-          const pkt = pcbPackets[i];
-          const r = pcbRoutes[pkt.routeIdx];
-          pkt.prevDist = pkt.dist;
-          pkt.dist += pkt.speed * pcbBoost * pkt.dir * dtSec;
-          for (let v = 1; v < r.cum.length - 1; v++) {
-            const vd = r.cum[v];
-            if (((pkt.dir > 0 && pkt.prevDist < vd && pkt.dist >= vd) || (pkt.dir < 0 && pkt.prevDist > vd && pkt.dist <= vd)) && pcbRings.length < 32) {
-              pcbRings.push({ x: r.pts[v][0], y: r.pts[v][1], rgb: r.rgb, age: 0, life: 0.45 });
-            }
-          }
-          if (pkt.dir > 0 && pkt.dist > r.total + pkt.trail) pkt.dist = pkt.prevDist = -pkt.trail;
-          else if (pkt.dir < 0 && pkt.dist < -pkt.trail) pkt.dist = pkt.prevDist = r.total + pkt.trail;
-        }
-        for (let i = pcbRings.length - 1; i >= 0; i--) {
-          pcbRings[i].age += dtSec;
-          if (pcbRings[i].age >= pcbRings[i].life) pcbRings.splice(i, 1);
-        }
-      }
-
-      const drawTile = (offsetY) => {
-        for (let i = 0; i < pcbRoutes.length; i++) {
-          const r = pcbRoutes[i];
-          if (r.maxY + offsetY < -20 || r.minY + offsetY > height + 20) continue;
-          ctx.beginPath();
-          ctx.moveTo(r.pts[0][0], r.pts[0][1] + offsetY);
-          for (let p = 1; p < r.pts.length; p++) ctx.lineTo(r.pts[p][0], r.pts[p][1] + offsetY);
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.065)";
-          ctx.lineWidth = 1.05;
-          ctx.stroke();
-
-          if (pointerActive && finePointer && !isReducedMotion) {
-            const dx = Math.max(r.minX - pointerX, 0, pointerX - r.maxX);
-            const dy = Math.max(r.minY + offsetY - pointerY, 0, pointerY - (r.maxY + offsetY));
-            if (Math.hypot(dx, dy) < 185) {
-              for (let p = 1; p < r.pts.length; p++) {
-                const ax = r.pts[p - 1][0], ay = r.pts[p - 1][1] + offsetY;
-                const bx = r.pts[p][0], by = r.pts[p][1] + offsetY;
-                const vx = bx - ax, vy = by - ay;
-                const proj = Math.max(0, Math.min(1, ((pointerX - ax) * vx + (pointerY - ay) * vy) / (vx * vx + vy * vy || 1)));
-                const dist = Math.hypot(pointerX - (ax + vx * proj), pointerY - (ay + vy * proj));
-                if (dist < 185) {
-                  ctx.beginPath();
-                  ctx.moveTo(ax, ay);
-                  ctx.lineTo(bx, by);
-                  ctx.strokeStyle = `rgba(${r.rgb[0]}, ${r.rgb[1]}, ${r.rgb[2]}, ${((1 - dist / 185) * 0.44).toFixed(3)})`;
-                  ctx.lineWidth = 1.6;
-                  ctx.stroke();
-                }
-              }
-            }
-          }
-
-          for (let v = 1; v < r.pts.length - 1; v++) {
-            const vx = r.pts[v][0], vy = r.pts[v][1] + offsetY;
-            if (vy < -16 || vy > height + 16) continue;
-            let prox = 0;
-            if (pointerActive && finePointer && !isReducedMotion) {
-              const d = Math.hypot(pointerX - vx, pointerY - vy);
-              if (d < 185) prox = 1 - d / 185;
-            }
-            ctx.beginPath();
-            ctx.arc(vx, vy, 2.7, 0, Math.PI * 2);
-            ctx.fillStyle = "#050608";
-            ctx.fill();
-            ctx.lineWidth = 1.15;
-            ctx.strokeStyle = prox > 0.04 ? `rgba(${r.rgb[0]}, ${r.rgb[1]}, ${r.rgb[2]}, ${(0.22 + prox * 0.65).toFixed(3)})` : "rgba(255, 255, 255, 0.16)";
-            ctx.stroke();
-          }
-        }
-
-        if (!isReducedMotion) {
-          for (let i = 0; i < pcbPackets.length; i++) {
-            const pkt = pcbPackets[i];
-            const r = pcbRoutes[pkt.routeIdx];
-            const head = samplePcbRoute(r, pkt.dist);
-            const hy = head[1] + offsetY;
-            if (hy < -140 || hy > height + 140) continue;
-            const tailStart = pkt.dist - pkt.dir * pkt.trail;
-            for (let s = 0; s < 6; s++) {
-              const d0 = tailStart + (pkt.dir * pkt.trail * s) / 6;
-              const d1 = tailStart + (pkt.dir * pkt.trail * (s + 1)) / 6;
-              if ((d0 < 0 && d1 < 0) || (d0 > r.total && d1 > r.total)) continue;
-              const p0 = samplePcbRoute(r, d0);
-              const p1 = samplePcbRoute(r, d1);
-              ctx.beginPath();
-              ctx.moveTo(p0[0], p0[1] + offsetY);
-              ctx.lineTo(p1[0], p1[1] + offsetY);
-              ctx.strokeStyle = `rgba(${r.rgb[0]}, ${r.rgb[1]}, ${r.rgb[2]}, ${(((s + 1) / 6) * 0.72).toFixed(3)})`;
-              ctx.lineWidth = 1.85;
-              ctx.stroke();
-            }
-            ctx.beginPath();
-            ctx.arc(head[0], hy, 6.2, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(${r.rgb[0]}, ${r.rgb[1]}, ${r.rgb[2]}, 0.22)`;
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(head[0], hy, 2.3, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(${r.rgb[0]}, ${r.rgb[1]}, ${r.rgb[2]}, 0.96)`;
-            ctx.fill();
-          }
-          for (let i = 0; i < pcbRings.length; i++) {
-            const rg = pcbRings[i];
-            const ry = rg.y + offsetY;
-            if (ry < -24 || ry > height + 24) continue;
-            const t = rg.age / rg.life;
-            ctx.beginPath();
-            ctx.arc(rg.x, ry, 3 + t * 9, 0, Math.PI * 2);
-            ctx.strokeStyle = `rgba(${rg.rgb[0]}, ${rg.rgb[1]}, ${rg.rgb[2]}, ${((1 - t) * 0.56).toFixed(3)})`;
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
-          }
-        }
-      };
-
-      ctx.save();
-      ctx.globalAlpha = weight;
-      const dotPitch = 48;
-      const dotOff = -((scrollY * 0.08) % dotPitch);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.055)";
-      for (let gx = 24; gx < width; gx += dotPitch) {
-        for (let gy = dotOff; gy < height + dotPitch; gy += dotPitch) {
-          ctx.fillRect(gx, gy, 1, 1);
-        }
-      }
-      const rawOff = -((scrollY * 0.16) % pcbTileH);
-      drawTile(rawOff);
-      drawTile(rawOff + pcbTileH);
-      if (rawOff > 0) drawTile(rawOff - pcbTileH);
-      ctx.restore();
-    };
-
-    // --- Draw Scene 3: Granular Sand Wake Field ---
-    const drawSandScene = (dtSec, weight) => {
-      if (!isReducedMotion && dtSec > 0) {
-        for (let i = sandRipples.length - 1; i >= 0; i--) {
-          sandRipples[i].age += dtSec;
-          if (sandRipples[i].age >= sandRipples[i].life) sandRipples.splice(i, 1);
-        }
-
-        const dragY = Math.max(-220, Math.min(220, -scrollDelta * 5.2));
-        for (let i = 0; i < grains.length; i++) {
-          const g = grains[i];
-          g.energy = Math.max(0, g.energy - dtSec * 1.45);
-          g.vy += (g.baseVy + dragY * 0.25 - g.vy) * Math.min(1, dtSec * 3.2);
-          g.vx += (g.baseVx - g.vx) * Math.min(1, dtSec * 2.8);
-
-          if (finePointer && pointerActive) {
-            const dx = g.x - pointerX;
-            const dy = g.y - pointerY;
-            const d = Math.hypot(dx, dy);
-            if (d > 1 && d < 120) {
-              const f = (1 - d / 120);
-              const push = f * f * 420 * dtSec;
-              g.vx += (dx / d) * push;
-              g.vy += (dy / d) * push;
-              g.energy = Math.max(g.energy, f);
-            }
-          }
-
-          for (let r = 0; r < sandRipples.length; r++) {
-            const rp = sandRipples[r];
-            const ringR = (rp.age / rp.life) * 130;
-            const dx = g.x - rp.x;
-            const dy = g.y - rp.y;
-            const d = Math.hypot(dx, dy);
-            const band = Math.abs(d - ringR);
-            if (d > 1 && band < 32) {
-              const f = (1 - band / 32) * (1 - rp.age / rp.life);
-              g.vx += (dx / d) * f * 240 * dtSec;
-              g.vy += (dy / d) * f * 240 * dtSec;
-              g.energy = Math.max(g.energy, f);
-            }
-          }
-
-          g.x += g.vx * dtSec;
-          g.y += g.vy * dtSec;
-          if (g.x < -8) g.x = width + 8;
-          else if (g.x > width + 8) g.x = -8;
-          if (g.y < -8) g.y = height + 8;
-          else if (g.y > height + 8) g.y = -8;
-        }
-      }
-
-      ctx.save();
-      ctx.globalAlpha = weight;
-
-      // Subtle short local force-chain ticks ONLY between actively displaced wake grains
-      const active = [];
-      for (let i = 0; i < grains.length; i++) {
-        const g = grains[i];
-        if (g.energy > 0.22) active.push(g);
-        const alpha = Math.min(0.95, g.baseAlpha + g.energy * 0.45);
-        if (g.isTracer && g.energy > 0.12) {
-          ctx.beginPath();
-          ctx.arc(g.x, g.y, g.r * 2.1, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(${g.rgb[0]}, ${g.rgb[1]}, ${g.rgb[2]}, ${(alpha * 0.22).toFixed(3)})`;
-          ctx.fill();
-        }
-        ctx.beginPath();
-        ctx.arc(g.x, g.y, g.r + g.energy * 0.55, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${g.rgb[0]}, ${g.rgb[1]}, ${g.rgb[2]}, ${alpha.toFixed(3)})`;
-        ctx.fill();
-      }
-
-      ctx.lineWidth = 0.85;
-      for (let i = 0; i < active.length; i++) {
-        const a = active[i];
-        for (let j = i + 1; j < active.length; j++) {
-          const b = active[j];
-          const d = Math.hypot(a.x - b.x, a.y - b.y);
-          if (d <= 28) {
-            const alpha = (1 - d / 28) * Math.min(a.energy, b.energy) * 0.45;
-            ctx.beginPath();
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(b.x, b.y);
-            ctx.strokeStyle = `rgba(${a.rgb[0]}, ${a.rgb[1]}, ${a.rgb[2]}, ${alpha.toFixed(3)})`;
-            ctx.stroke();
-          }
-        }
-      }
-      ctx.restore();
-    };
-
-    const renderFrame = (dtSec) => {
-      frames += 1;
-      scrollY = window.scrollY || 0;
-      scrollDelta = scrollY - lastScrollY;
-      lastScrollY = scrollY;
-      if (!isReducedMotion && dtSec > 0) simTime += dtSec;
-
-      const targetW = computeTargetWeights();
-      const lerpF = dtSec > 0 ? Math.min(1, dtSec * 7) : 1;
-      weights.lidar += (targetW.lidar - weights.lidar) * lerpF;
-      weights.vectors += (targetW.vectors - weights.vectors) * lerpF;
-      weights.pcb += (targetW.pcb - weights.pcb) * lerpF;
-      weights.sand += (targetW.sand - weights.sand) * lerpF;
-
-      dominant = "lidar";
-      let maxW = weights.lidar;
-      if (weights.vectors > maxW) { dominant = "vectors"; maxW = weights.vectors; }
-      if (weights.pcb > maxW) { dominant = "pcb"; maxW = weights.pcb; }
-      if (weights.sand > maxW) { dominant = "sand"; }
-
-      ctx.clearRect(0, 0, width, height);
-      if (weights.lidar > 0.015) drawLidarScene(dtSec, weights.lidar);
-      if (weights.vectors > 0.015) drawVectorsScene(dtSec, weights.vectors);
-      if (weights.pcb > 0.015) drawPcbScene(dtSec, weights.pcb);
-      if (weights.sand > 0.015) drawSandScene(dtSec, weights.sand);
-    };
-
-    resize();
-    spawnLidarScan(0, 14);
-    renderFrame(0);
-
-    let resizeTimer = null;
-    window.addEventListener("resize", () => {
-      if (resizeTimer) clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => {
-        resize();
-        if (isReducedMotion) renderFrame(0);
-      }, 160);
-    });
-
-    if (isReducedMotion) {
-      let scrollRedrawQueued = false;
-      window.addEventListener("scroll", () => {
-        if (scrollRedrawQueued) return;
-        scrollRedrawQueued = true;
-        requestAnimationFrame(() => {
-          scrollRedrawQueued = false;
-          renderFrame(0);
-        });
-      }, { passive: true });
-    } else {
-      if (finePointer) {
-        window.addEventListener("pointermove", (e) => {
-          pointerX = e.clientX;
-          pointerY = e.clientY;
-          pointerNX = (e.clientX / Math.max(width, 1)) * 2 - 1;
-          pointerNY = e.clientY / Math.max(height, 1);
-          pointerActive = true;
-        }, { passive: true });
-        window.addEventListener("pointerleave", () => { pointerActive = false; });
-      }
-
-      window.addEventListener("pointerdown", (e) => {
-        const x = typeof e.clientX === "number" ? e.clientX : width * 0.5;
-        const y = typeof e.clientY === "number" ? e.clientY : height * 0.5;
-        if (weights.lidar > 0.15) {
-          const zTravelNow = (window.scrollY || 0) * 0.014 + simTime * 0.55;
-          const nx = (x / Math.max(width, 1)) * 2 - 1;
-          const ny = y / Math.max(height, 1);
-          spawnLidarScan(nx * ((lidarCols - 1) * lidarStepX * 0.44), zTravelNow + lidarZNear + (1 - Math.max(0.1, Math.min(0.95, ny))) * ((lidarRows - 1) * lidarStepZ) * 0.78);
-        }
-        if (weights.vectors > 0.15) {
-          if (vecWaves.length >= 3) vecWaves.shift();
-          vecWaves.push({ x, y, age: 0, life: 1.4, maxR: Math.max(width, height) * 0.65 });
-        }
-        if (weights.pcb > 0.15) {
-          pcbBoost = 2.8;
-          if (pcbRoutes.length && pcbRings.length < 32) {
-            const rr = pcbRoutes[Math.floor((frames % pcbRoutes.length))];
-            pcbRings.push({ x, y, rgb: rr.rgb, age: 0, life: 0.48 });
-          }
-        }
-        if (weights.sand > 0.15) {
-          if (sandRipples.length >= 3) sandRipples.shift();
-          sandRipples.push({ x, y, age: 0, life: 0.85 });
-        }
-      }, { passive: true });
+  /* ------------------------------------------------------------------------
+     Pixel-Exact Timeline Track & Gradient Sync
+     Anchors .timeline-track strictly between node #1 and node #5 centers
+     and locks each color stop to its node's exact vertical pixel position.
+     ------------------------------------------------------------------------ */
+  const getOffsetTopWithin = (el, ancestor) => {
+    let y = 0;
+    let cur = el;
+    while (cur && cur !== ancestor) {
+      y += cur.offsetTop;
+      cur = cur.offsetParent;
     }
+    return y;
+  };
 
-    window.__BG_ADAPTIVE__ = {
-      getStats: () => ({
-        mode: "adaptive-4",
-        dominant,
-        weights: {
-          lidar: Number(weights.lidar.toFixed(3)),
-          vectors: Number(weights.vectors.toFixed(3)),
-          pcb: Number(weights.pcb.toFixed(3)),
-          sand: Number(weights.sand.toFixed(3))
-        },
-        frames,
-        width,
-        height
+  const syncTimelineGradient = () => {
+    const container = document.getElementById("process-timeline");
+    const track = container?.querySelector(".timeline-track");
+    const fill = document.getElementById("timeline-fill");
+    const items = container ? Array.from(container.querySelectorAll(".timeline-item")) : [];
+    if (!container || !track || !fill || items.length < 2) return;
+
+    const points = items
+      .map((item) => {
+        const node = item.querySelector(".timeline-node");
+        if (!node) return null;
+        const centerY = getOffsetTopWithin(node, container) + node.offsetHeight * 0.5;
+        const color = getComputedStyle(item).getPropertyValue("--tl-color").trim() || "#F5C400";
+        return { centerY, color };
       })
-    };
+      .filter(Boolean);
 
-    if (isReducedMotion) return;
+    if (points.length < 2) return;
+    const firstY = points[0].centerY;
+    const lastY = points[points.length - 1].centerY;
+    const span = Math.max(1, lastY - firstY);
 
-    const tick = () => {
-      if (document.hidden) {
-        lastTime = performance.now();
-        return;
-      }
-      const now = performance.now();
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-      lastTime = now;
-      renderFrame(dt);
-    };
+    track.style.top = `${firstY.toFixed(1)}px`;
+    track.style.bottom = "auto";
+    track.style.height = `${span.toFixed(1)}px`;
 
-    if (gsapLib && gsapLib.ticker) {
-      gsapLib.ticker.add(tick);
-    } else {
-      const rafLoop = () => {
-        tick();
-        requestAnimationFrame(rafLoop);
-      };
-      requestAnimationFrame(rafLoop);
-    }
+    const stops = points.map((pt) => {
+      const pct = Math.max(0, Math.min(100, ((pt.centerY - firstY) / span) * 100));
+      return `${pt.color} ${pct.toFixed(2)}%`;
+    });
+    fill.style.background = `linear-gradient(180deg, ${stops.join(", ")})`;
   };
 
   const setStaticFinishedState = () => {
-    initAdaptiveBackground(true, null);
+    initPaperShaderBackground(true, null);
+    syncTimelineGradient();
+    window.addEventListener("load", syncTimelineGradient);
+    let staticTlResizeTimer = null;
+    window.addEventListener("resize", () => {
+      if (staticTlResizeTimer) clearTimeout(staticTlResizeTimer);
+      staticTlResizeTimer = setTimeout(syncTimelineGradient, 160);
+    });
     document.querySelectorAll(".timeline-item").forEach((item) => {
       item.classList.add("is-active");
     });
@@ -1157,8 +584,8 @@
       Lenis: typeof LenisLib === "function"
     };
 
-    // Start 4-scene scroll-adaptive background (LiDAR -> RFT Vectors -> PCB Bus -> Sand Wake)
-    initAdaptiveBackground(false, gsapLib);
+    // Start GPU WebGL background (@paper-design/shaders NeuroNoise)
+    initPaperShaderBackground(false, gsapLib);
 
     // ----------------------------------------------------------------------
     // 0. Lenis Smooth Scroll synced to GSAP Ticker & ScrollTrigger
@@ -2043,6 +1470,7 @@
     const timelineItems = gsapLib.utils.toArray(".timeline-item");
 
     if (timelineEl && timelineFill) {
+      syncTimelineGradient();
       gsapLib.fromTo(
         timelineFill,
         { scaleY: 0 },
@@ -2888,8 +2316,16 @@
       lazyVideos.forEach((vid) => videoObserver.observe(vid));
     }
 
+    ScrollTriggerLib.addEventListener("refresh", syncTimelineGradient);
+    let tlResizeTimer = null;
+    window.addEventListener("resize", () => {
+      if (tlResizeTimer) clearTimeout(tlResizeTimer);
+      tlResizeTimer = setTimeout(syncTimelineGradient, 160);
+    });
+
     // Refresh measurements once media and fonts finish loading
     window.addEventListener("load", () => {
+      syncTimelineGradient();
       ScrollTriggerLib.refresh();
     });
   };
