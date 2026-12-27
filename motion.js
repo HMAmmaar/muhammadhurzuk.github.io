@@ -333,6 +333,34 @@
       });
     }
 
+    // ----------------------------------------------------------------------
+    // 6. Lazy Off-Screen Video Playback (IntersectionObserver)
+    // ----------------------------------------------------------------------
+    const lazyVideos = document.querySelectorAll("video[data-lazy-video]");
+    if (lazyVideos.length && "IntersectionObserver" in window) {
+      const videoObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            const vid = entry.target;
+            if (entry.isIntersecting) {
+              if (vid.readyState === 0) {
+                vid.load();
+              }
+              const playPromise = vid.play();
+              if (playPromise && typeof playPromise.catch === "function") {
+                playPromise.catch(() => {});
+              }
+            } else if (!vid.paused) {
+              vid.pause();
+            }
+          });
+        },
+        { rootMargin: "240px 0px", threshold: 0.01 }
+      );
+
+      lazyVideos.forEach((vid) => videoObserver.observe(vid));
+    }
+
     // Refresh measurements once media and fonts finish loading
     window.addEventListener("load", () => {
       ScrollTriggerLib.refresh();

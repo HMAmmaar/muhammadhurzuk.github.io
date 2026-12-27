@@ -1,7 +1,6 @@
 /* ==========================================================================
-   VERIFIED PROJECT DATASET & ARCHIVE FILTER CONTROLLER
+   PROJECT DATASET, ARCHIVE FILTER & TECH SPECS DRAWER CONTROLLER
    Source: github.com/HMAmmaar & local UCL Robotics Projects
-   100% real verified project renders, photos, and gameplay/sim videos
    ========================================================================== */
 
 const FEATURED_SYSTEMS = [
@@ -12,13 +11,13 @@ const FEATURED_SYSTEMS = [
     domain: "Autonomous Fleet · MuJoCo 4.0",
     title: "Highams Park Autonomous Spot Fleet (ECO SWARM)",
     summary:
-      "Full-scale 1:1 3D MuJoCo 4.0 simulation of Highams Park (630 m × 1004 m) built for UCL AgentVerse 2026, generated from OpenStreetMap and DEFRA 1 m LiDAR DTM. Runs an N ≥ 5 Boston Dynamics Spot fleet under strict Fog-of-War optical discovery (±45° / 15 m FOV), Hungarian multi-robot triage, 2-stage PaliGemma-3B + Gemma-2-2B-IT cloud/edge inference, and a live FastAPI + ZeroMQ SSE tactical radar dashboard.",
+      "Architected a 1:1 3D MuJoCo 4.0 park simulation for UCL AgentVerse 2026 coordinating five Spot robots to locate, grasp, and sort litter autonomously. Engineered the multi-robot task allocation, vision-language inference pipeline, and live radar dashboard.",
     stack: ["Python", "MuJoCo 4.0", "Modal GPU", "PaliGemma-3B", "Gemma-2", "FastAPI", "ZeroMQ"],
     media: {
       type: "video",
       src: "assets/spot-fleet-mujoco.webm",
       poster: "assets/spot-fleet-mujoco.png",
-      alt: "Live MuJoCo 4.0 simulation of a Boston Dynamics Spot robot with custom 5-item back basket and 7-DOF arm trotting across Highams Park 3D terrain"
+      alt: "Live MuJoCo 4.0 simulation of five Boston Dynamics Spot robots patrolling Highams Park and grasping litter with a 7-DOF arm"
     },
     repoUrl: "https://github.com/HMAmmaar/Spot-Litter-Picking-Robot"
   },
@@ -29,7 +28,7 @@ const FEATURED_SYSTEMS = [
     domain: "Open-Source Physics Plugin · MuJoCo",
     title: "granular_mujoco: 3D Granular & RFT Simulator",
     summary:
-      "Standalone, robot-agnostic 3D Resistive Force Theory (RFT) and KKT equality-constrained implicit damping physics engine for MuJoCo in Python. Load any MJCF/XML mechanism to simulate, inspect live 3D force-vector arrows, and benchmark motion through dry or cohesive granular media, validated against Goldman Lab Science (2013) and PRL terramechanics benchmarks.",
+      "Built an open-source granular soil physics engine for MuJoCo that lets any robot model simulate and visualize subsurface sand forces in real time. Validated across five published terramechanics benchmarks to guide hardware design iterations.",
     stack: ["Python", "MuJoCo", "3D RFT", "KKT Solver", "NumPy", "Pytest"],
     media: {
       type: "video",
@@ -42,15 +41,15 @@ const FEATURED_SYSTEMS = [
     id: "03",
     year: "2025",
     category: "robotics",
-    domain: "Science Fair 2025 · Holonomic X-Drive",
+    domain: "Science Fair 2025 · Holonomic Robotics",
     title: "Science Fair 2025: Holonomic X-Drive Robot",
     summary:
-      "Full-scale VEX V5 holonomic X-drive robot built for Science Fair 2025, combining a 45° omnidirectional chassis (simultaneous 3-DOF translation and zero-radius rotation) with a multi-stage rubber-band intake and dual-flywheel mechanism. Includes full assembly CAD, DXF fabrication profiles, and physical workshop drive & mechanism testing.",
+      "Built a full-scale omnidirectional VEX V5 robot capable of instantaneous 360-degree strafing and zero-radius turning on the workshop floor. Paired the agile chassis with an active rubber-band intake and high-speed dual-flywheel launcher.",
     stack: ["VEX V5", "Holonomic X-Drive", "Intake & Flywheel", "Python", "CAD / DXF"],
     media: {
       type: "video",
       src: "assets/x-drive-robot.webm",
-      alt: "Workshop bench test of the full-scale Science Fair 2025 VEX V5 holonomic X-Drive robot with active intake and flywheel mechanism"
+      alt: "Workshop bench test of the Science Fair 2025 VEX V5 holonomic X-Drive robot showing spinning flywheels and omnidirectional chassis motion"
     },
     repoUrl: "https://github.com/HMAmmaar/Science-Fair-2025"
   },
@@ -61,7 +60,7 @@ const FEATURED_SYSTEMS = [
     domain: "Systems Programming · C11 & Pathfinding",
     title: "Relic Rush: Fog-Aware Multi-Algorithm Engine",
     summary:
-      "Real-time terminal pathfinding engine written in strict C11 (-Wall -Wextra -Wpedantic) with ncurses. Implements selectable BFS, Dijkstra, and trap-weighted A* planners with fog-of-war frontier exploration, collision avoidance, dynamic 5-level procedural arena scaling, custom ASCII title art, and non-blocking audio feedback.",
+      "Engineered a real-time C11 terminal game pitting human players against autonomous BFS, Dijkstra, and A* bots under limited fog-of-war visibility. Built with strict pedantic compilation, custom ASCII interfaces, and five scaling procedural arenas.",
     stack: ["C11", "ncurses", "A*", "Dijkstra", "BFS", "Makefile"],
     media: {
       type: "video",
@@ -77,7 +76,7 @@ const FEATURED_SYSTEMS = [
     domain: "Mechanical CAD · Onshape Assembly",
     title: "F1 Car CAD: Aerodynamic Chassis & Wings",
     summary:
-      "Full 3D Formula 1 chassis assembly modeled in Onshape (615,524-triangle high-resolution STL mesh) featuring multi-element front wing endplates, sculpted sidepods, cockpit halo/airbox intake, rear wing assembly, and suspension wheel hubs.",
+      "Modeled a complete Formula 1 chassis in Onshape with 615K-triangle surface detail across four aerodynamic sub-assemblies. Features multi-element front and rear wings, sculpted sidepods, cockpit halo, and suspension wheel hubs.",
     stack: ["Onshape CAD", "3D Surface Modeling", "STL Assembly", "Aero Packaging"],
     media: {
       type: "image",
@@ -93,7 +92,7 @@ const FEATURED_SYSTEMS = [
     domain: "Motorsport Simulation · Python & Pygame",
     title: "Python F1 Car Simulator",
     summary:
-      "Five-iteration Pygame circuit racing simulator featuring multi-track selection, custom F1 car liveries, waypoint-following AI opponent racing, pixel-mask boundary collision handling, live lap-time and gap telemetry HUD, zoomed chase camera, and minimap.",
+      "Developed a 120 Hz circuit racing simulator in Python with custom F1 liveries, multi-track selection, and an autonomous AI opponent. Includes pixel-accurate boundary collisions, a zoomed chase camera, live gap telemetry, and a track minimap.",
     stack: ["Python", "Pygame", "Waypoint AI", "Collision Masks", "Telemetry HUD"],
     media: {
       type: "video",
@@ -110,7 +109,7 @@ const FEATURED_SYSTEMS = [
     domain: "Optimal Control · CasADi & IPOPT [WIP]",
     title: "Karting Track Line Solver",
     summary:
-      "Satellite-calibrated 3D geometry and CasADi 3.8.2 / IPOPT minimum-lap-time Nonlinear Optimal Control solver for TeamSport Docklands (N = 416 nodes, 3.5 m mezzanine ramps, 42.18 s warm and 45.27 s cold lap regimes) with live speed, lateral G, and elevation telemetry.",
+      "Built a minimum-lap-time trajectory optimizer for TeamSport Docklands that computes the fastest 3D racing line across ground and mezzanine decks. Models warm and cold tyre grip regimes with live speed, lateral G, and elevation telemetry.",
     stack: ["Python", "CasADi", "IPOPT", "NumPy", "Node.js"],
     media: {
       type: "video",
@@ -137,7 +136,7 @@ const REPOSITORY_INDEX = [
     category: "robotics",
     name: "granular_mujoco (mujoco_sand_sim)",
     description:
-      "General-purpose 3D Resistive Force Theory (RFT) & KKT equality-constrained granular soil mechanics plugin for MuJoCo, driving 22 burrowing robot iterations.",
+      "Open-source 3D Resistive Force Theory (RFT) & KKT granular soil physics plugin for MuJoCo, validated across 5 benchmarks and 22 burrowing iterations.",
     domain: "Terramechanics / Sim",
     stack: "Python · MuJoCo · NumPy · Pytest",
     url: "https://github.com/HMAmmaar/mujoco_sand_sim"
@@ -147,7 +146,7 @@ const REPOSITORY_INDEX = [
     category: "robotics",
     name: "Spot-Litter-Picking-Robot",
     description:
-      "Multi-robot Boston Dynamics Spot park-cleaning fleet: MuJoCo 4.0 Highams Park 1:1 digital twin built for UCL AgentVerse 2026.",
+      "Autonomous 5-robot Boston Dynamics Spot park-cleaning fleet in a 1:1 MuJoCo 4.0 Highams Park digital twin built for UCL AgentVerse 2026.",
     domain: "Legged Robotics / VLM",
     stack: "Python · MuJoCo · Modal · FastAPI · ZMQ",
     url: "https://github.com/HMAmmaar/Spot-Litter-Picking-Robot"
@@ -158,7 +157,7 @@ const REPOSITORY_INDEX = [
     name: "Karting Track Racing Line Solver (karting-track-line-solver)",
     wip: true,
     description:
-      "Satellite-calibrated 3D geometry & CasADi 3.8.2 / IPOPT minimum-lap-time Nonlinear Optimal Control solver (N = 416 nodes, 3.5 m mezzanine ramps, 42.18 s warm / 45.27 s cold lap regimes) for TeamSport Docklands with interactive telemetry visualizer.",
+      "3D geometry & CasADi 3.8.2 / IPOPT minimum-lap-time racing line optimizer (N = 416 nodes, 3.5 m mezzanine ramps, 42.18 s warm lap) for TeamSport Docklands.",
     domain: "Optimal Control / OCP",
     stack: "Python · CasADi · IPOPT · NumPy · Node.js",
     url: "https://github.com/HMAmmaar/karting-track-line-solver"
@@ -230,23 +229,69 @@ if (typeof window !== "undefined") {
   window.PORTFOLIO_DATA = { FEATURED_SYSTEMS, REPOSITORY_INDEX };
 
   document.addEventListener("DOMContentLoaded", () => {
+    // 1. Archive domain filter
     const buttons = document.querySelectorAll(".filter-btn");
     const rows = document.querySelectorAll(".archive-row");
-    if (!buttons.length || !rows.length) return;
+    if (buttons.length && rows.length) {
+      buttons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const filter = btn.dataset.filter || "all";
+          buttons.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
 
-    buttons.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const filter = btn.dataset.filter || "all";
-        buttons.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          rows.forEach((row) => {
+            const matches = filter === "all" || row.dataset.category === filter;
+            row.classList.toggle("is-hidden", !matches);
+          });
 
-        rows.forEach((row) => {
-          const matches = filter === "all" || row.dataset.category === filter;
-          row.classList.toggle("is-hidden", !matches);
+          if (window.ScrollTrigger && typeof window.ScrollTrigger.refresh === "function") {
+            window.ScrollTrigger.refresh();
+          }
         });
+      });
+    }
 
-        if (window.ScrollTrigger && typeof window.ScrollTrigger.refresh === "function") {
-          window.ScrollTrigger.refresh();
-        }
+    // 2. Tech Specs hover + click/focus drawer on system cards (zero layout shift)
+    const isFinePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    const specButtons = document.querySelectorAll(".spec-toggle-btn");
+
+    const setCardSpecs = (card, btn, open) => {
+      card.classList.toggle("is-specs-open", open);
+      btn.setAttribute("aria-expanded", String(open));
+      const overlay = card.querySelector(".system-specs-overlay");
+      if (overlay) {
+        overlay.setAttribute("aria-hidden", String(!open));
+      }
+    };
+
+    specButtons.forEach((btn) => {
+      const card = btn.closest(".system-card");
+      if (!card) return;
+
+      btn.addEventListener("click", () => {
+        const nextOpen = !card.classList.contains("is-specs-open");
+        card.dataset.specsPinned = nextOpen ? "true" : "false";
+        setCardSpecs(card, btn, nextOpen);
+      });
+
+      if (isFinePointer) {
+        btn.addEventListener("mouseenter", () => {
+          setCardSpecs(card, btn, true);
+        });
+        card.addEventListener("mouseleave", () => {
+          if (card.dataset.specsPinned !== "true") {
+            setCardSpecs(card, btn, false);
+          }
+        });
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      specButtons.forEach((btn) => {
+        const card = btn.closest(".system-card");
+        if (!card) return;
+        card.dataset.specsPinned = "false";
+        setCardSpecs(card, btn, false);
       });
     });
   });

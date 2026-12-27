@@ -600,6 +600,82 @@ button:hover .arrow-shift {
   background: rgba(17, 21, 27, 0.55);
 }
 
+/* Flagship Engineering Notes Drawer (Problem / Iterations / Result) */
+.eng-notes {
+  margin-top: var(--space-5);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: rgba(17, 21, 27, 0.55);
+  overflow: hidden;
+}
+
+.eng-notes-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0.85rem 1.1rem;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent-amber);
+  transition: background-color var(--dur-fast) ease;
+}
+
+.eng-notes-summary::-webkit-details-marker {
+  display: none;
+}
+
+.eng-notes-summary:hover {
+  background-color: var(--bg-surface-hover);
+}
+
+.eng-notes-chevron {
+  transition: transform var(--dur-fast) var(--ease-out-expo);
+}
+
+.eng-notes[open] .eng-notes-chevron {
+  transform: rotate(180deg);
+}
+
+.eng-notes-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  padding: 0 1.1rem 1.1rem;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--space-4);
+}
+
+.eng-note-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.eng-note-k {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.eng-note-v {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+@media (max-width: 767px) {
+  .eng-notes-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .flagship-metrics-panel {
   background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
@@ -740,9 +816,108 @@ button:hover .arrow-shift {
   transition: transform var(--dur-slow) var(--ease-out-expo);
 }
 
+.system-media-frame video[src*="relic-rush"],
+.system-media-frame video[src*="f1-simulator"] {
+  object-fit: contain;
+  background-color: #0B1219;
+}
+
+.system-media-frame video[src*="karting-line-solver"] {
+  object-fit: contain;
+  background-color: #07080A;
+}
+
 .system-card:hover .system-media-frame img,
 .system-card:hover .system-media-frame video {
   transform: scale(1.035);
+}
+
+/* Hover + Click/Focus Deep-Dive Tech Specs Overlay (Zero Layout Shift) */
+.system-specs-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: rgba(7, 8, 10, 0.92);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.55rem;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(6px);
+  transition:
+    opacity var(--dur-med) var(--ease-out-expo),
+    transform var(--dur-med) var(--ease-out-expo);
+}
+
+.system-card.is-specs-open .system-specs-overlay {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.system-specs-title {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-amber);
+}
+
+.system-specs-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.system-specs-list li {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.system-specs-list li::before {
+  content: "+";
+  color: var(--accent-amber);
+  flex-shrink: 0;
+}
+
+.spec-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.24rem 0.58rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  transition:
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
+}
+
+.spec-toggle-btn:hover,
+.system-card.is-specs-open .spec-toggle-btn {
+  border-color: var(--accent-amber-border);
+  background: var(--accent-amber-soft);
+  color: var(--accent-amber);
+}
+
+.system-card-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
 }
 
 .system-card-body {
