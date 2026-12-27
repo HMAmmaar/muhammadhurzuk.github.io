@@ -491,9 +491,8 @@ button:hover .arrow-shift {
 .scroll-progress-bar {
   width: 100%;
   height: 100%;
-  transform-origin: left center;
-  transform: scaleX(0);
-  will-change: transform;
+  clip-path: inset(0% 100% 0% 0%);
+  will-change: clip-path;
   background: linear-gradient(
     90deg,
     var(--trace-blue) 0%,
@@ -1633,9 +1632,8 @@ button:hover .arrow-shift {
     var(--trace-red) 75%,
     var(--trace-blue) 100%
   );
-  transform-origin: top center;
-  transform: scaleY(0);
-  will-change: transform;
+  clip-path: inset(0% 0% 100% 0%);
+  will-change: clip-path;
 }
 
 .timeline-list {
@@ -3013,7 +3011,7 @@ button:hover .arrow-shift {
   }
 
   .scroll-progress-bar {
-    transform: scaleX(0) !important;
+    clip-path: inset(0% 100% 0% 0%) !important;
   }
 
   .project-modal-laser {
@@ -3035,7 +3033,7 @@ button:hover .arrow-shift {
   }
 
   .timeline-fill {
-    transform: scaleY(1) !important;
+    clip-path: inset(0% 0% 0% 0%) !important;
   }
 
   .timeline-node {

@@ -489,7 +489,7 @@
     });
     const fill = document.getElementById("timeline-fill");
     if (fill) {
-      fill.style.transform = "scaleY(1)";
+      fill.style.clipPath = "inset(0% 0% 0% 0%)";
     }
     document.querySelectorAll(".pcb-via, .hero-trace-via").forEach((via) => {
       via.style.opacity = "1";
@@ -744,9 +744,9 @@
     if (scrollBar) {
       gsapLib.fromTo(
         scrollBar,
-        { scaleX: 0 },
+        { clipPath: "inset(0% 100% 0% 0%)" },
         {
-          scaleX: 1,
+          clipPath: "inset(0% 0% 0% 0%)",
           ease: "none",
           scrollTrigger: {
             trigger: document.documentElement,
@@ -1592,9 +1592,10 @@
     }
 
     // ----------------------------------------------------------------------
-    // 4. Experience & Education: Animated Process Timeline (scaleY + nodes)
+    // 4. Experience & Education: Animated Process Timeline (clip-path reveal + nodes)
     // ----------------------------------------------------------------------
     const timelineEl = document.getElementById("process-timeline");
+    const timelineTrack = timelineEl?.querySelector(".timeline-track");
     const timelineFill = document.getElementById("timeline-fill");
     const timelineItems = gsapLib.utils.toArray(".timeline-item");
 
@@ -1602,14 +1603,14 @@
       syncTimelineGradient();
       gsapLib.fromTo(
         timelineFill,
-        { scaleY: 0 },
+        { clipPath: "inset(0% 0% 100% 0%)" },
         {
-          scaleY: 1,
+          clipPath: "inset(0% 0% 0% 0%)",
           ease: "none",
           scrollTrigger: {
-            trigger: timelineEl,
-            start: "top 68%",
-            end: "bottom 68%",
+            trigger: timelineTrack || timelineEl,
+            start: "top 72%",
+            end: "bottom 72%",
             scrub: true
           }
         }
@@ -2449,7 +2450,10 @@
     let tlResizeTimer = null;
     window.addEventListener("resize", () => {
       if (tlResizeTimer) clearTimeout(tlResizeTimer);
-      tlResizeTimer = setTimeout(syncTimelineGradient, 160);
+      tlResizeTimer = setTimeout(() => {
+        syncTimelineGradient();
+        ScrollTriggerLib.refresh();
+      }, 160);
     });
 
     // Refresh measurements once media and fonts finish loading
