@@ -28,12 +28,114 @@
       el.style.transform = "none";
     });
 
-    // Ensure static filtering still works under reduced motion
-    const boardEl = document.getElementById("projects-board");
+    // Ensure static filtering and instant Spotlight Modal work under reduced motion
+    const modal = document.getElementById("project-modal");
+    const modalSheet = modal?.querySelector(".project-modal-sheet");
+    const modalMediaSlot = document.getElementById("project-modal-media");
+    const modalBody = document.getElementById("project-modal-body");
+    const modalCounter = document.getElementById("project-modal-counter");
+    const modalPrevBtn = document.getElementById("project-modal-prev");
+    const modalNextBtn = document.getElementById("project-modal-next");
+    const modalCloseBtn = document.getElementById("project-modal-close");
     const filterButtons = document.querySelectorAll("[data-board-filter]");
     const cards = Array.from(document.querySelectorAll("#projects-board .system-card"));
+    const channelHex = { blue: "#2D8CFF", yellow: "#F5C400", green: "#22D36B", red: "#FF3B30" };
+
+    let activeStaticCard = null;
+    let staticOriginFrame = null;
+    let staticMedia = null;
+
+    const fillStaticModal = (card) => {
+      if (!modal || !modalBody) return;
+      const visible = cards.filter((c) => !c.classList.contains("is-hidden"));
+      const idx = Math.max(0, visible.indexOf(card));
+      const ch = channelHex[card.dataset.channel] || "#F5C400";
+      if (modalSheet) modalSheet.style.setProperty("--modal-accent", ch);
+      if (modalCounter) {
+        modalCounter.textContent = `${String(idx + 1).padStart(2, "0")} / ${String(visible.length).padStart(2, "0")}`;
+      }
+      const year = card.querySelector(".system-card-index")?.textContent?.trim() || "";
+      const domain = card.querySelector(".system-card-domain")?.textContent?.trim() || "";
+      const title = card.querySelector(".system-card-title")?.textContent?.trim() || "";
+      const desc = card.querySelector(".system-card-desc")?.textContent?.trim() || "";
+      const metricsHtml = card.querySelector(".system-card-metrics")?.innerHTML || "";
+      const stackHtml = card.querySelector(".system-card-stack")?.innerHTML || "";
+      const repoUrl = card.querySelector("a[href]")?.getAttribute("href") || "#";
+      modalBody.innerHTML = `
+        <div class="project-modal-top-meta">
+          <span style="color:${ch}">${domain}</span>
+          <span class="mono" style="color:var(--text-muted)">${year}</span>
+        </div>
+        <h3 id="project-modal-title" class="project-modal-title">${title}</h3>
+        <p class="project-modal-desc">${desc}</p>
+        <div class="project-modal-metrics">${metricsHtml}</div>
+        <div class="project-modal-stack">${stackHtml}</div>
+        <div class="project-modal-actions">
+          <a class="btn btn-primary" href="${repoUrl}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          <button type="button" class="btn btn-secondary" data-modal-close-dyn>Close</button>
+        </div>
+      `;
+      modalBody.querySelector("[data-modal-close-dyn]")?.addEventListener("click", closeStaticModal);
+    };
+
+    const closeStaticModal = () => {
+      if (!modal || !activeStaticCard) return;
+      if (staticOriginFrame && staticMedia) staticOriginFrame.appendChild(staticMedia);
+      activeStaticCard.classList.remove("is-modal-origin");
+      activeStaticCard.setAttribute("aria-expanded", "false");
+      modal.hidden = true;
+      document.body.style.overflow = "";
+      activeStaticCard.focus({ preventScroll: true });
+      activeStaticCard = null;
+      staticOriginFrame = null;
+      staticMedia = null;
+    };
+
+    const openStaticModal = (card) => {
+      if (!modal || !modalMediaSlot) return;
+      if (activeStaticCard) closeStaticModal();
+      const frame = card.querySelector(".system-media-frame");
+      const media = frame?.querySelector("video, img");
+      if (!frame || !media) return;
+      activeStaticCard = card;
+      staticOriginFrame = frame;
+      staticMedia = media;
+      card.classList.add("is-modal-origin");
+      card.setAttribute("aria-expanded", "true");
+      fillStaticModal(card);
+      modalMediaSlot.appendChild(media);
+      if (media.tagName === "VIDEO") {
+        if (media.readyState === 0) media.load();
+        media.play().catch(() => {});
+      }
+      modal.hidden = false;
+      document.body.style.overflow = "hidden";
+      modalCloseBtn?.focus({ preventScroll: true });
+    };
+
+    const stepStaticModal = (dir) => {
+      if (!activeStaticCard) return;
+      const visible = cards.filter((c) => !c.classList.contains("is-hidden"));
+      if (visible.length < 2) return;
+      const cur = visible.indexOf(activeStaticCard);
+      const next = visible[(cur + dir + visible.length) % visible.length];
+      closeStaticModal();
+      openStaticModal(next);
+    };
+
+    modal?.querySelectorAll("[data-modal-close]").forEach((el) => el.addEventListener("click", closeStaticModal));
+    modalPrevBtn?.addEventListener("click", () => stepStaticModal(-1));
+    modalNextBtn?.addEventListener("click", () => stepStaticModal(1));
+    document.addEventListener("keydown", (e) => {
+      if (!modal || modal.hidden) return;
+      if (e.key === "Escape") closeStaticModal();
+      if (e.key === "ArrowLeft") stepStaticModal(-1);
+      if (e.key === "ArrowRight") stepStaticModal(1);
+    });
+
     filterButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (activeStaticCard) closeStaticModal();
         const filter = btn.dataset.boardFilter || "all";
         filterButtons.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
         cards.forEach((card) => {
@@ -41,47 +143,14 @@
           const show = filter === "all" || domains.includes(filter);
           card.classList.toggle("is-hidden", !show);
           card.style.display = show ? "" : "none";
-          if (!show) {
-            card.classList.remove("is-expanded");
-            card.setAttribute("aria-expanded", "false");
-            const expandBtn = card.querySelector("[data-expand-toggle]");
-            if (expandBtn) {
-              expandBtn.textContent = "Expand +";
-              expandBtn.setAttribute("aria-expanded", "false");
-            }
-          }
         });
-        if (boardEl) {
-          boardEl.classList.toggle("has-active", !!boardEl.querySelector(".system-card.is-expanded"));
-        }
       });
     });
 
     cards.forEach((card) => {
       card.addEventListener("click", (e) => {
         if (e.target.closest("a")) return;
-        const willExpand = !card.classList.contains("is-expanded");
-        cards.forEach((c) => {
-          c.classList.remove("is-expanded");
-          c.setAttribute("aria-expanded", "false");
-          const btn = c.querySelector("[data-expand-toggle]");
-          if (btn) {
-            btn.textContent = "Expand +";
-            btn.setAttribute("aria-expanded", "false");
-          }
-        });
-        if (willExpand) {
-          card.classList.add("is-expanded");
-          card.setAttribute("aria-expanded", "true");
-          const btn = card.querySelector("[data-expand-toggle]");
-          if (btn) {
-            btn.textContent = "Close −";
-            btn.setAttribute("aria-expanded", "true");
-          }
-        }
-        if (boardEl) {
-          boardEl.classList.toggle("has-active", willExpand);
-        }
+        openStaticModal(card);
       });
     });
   };
@@ -596,32 +665,333 @@
     }
 
     // ----------------------------------------------------------------------
-    // 3. Interactive 2D Project Board: GSAP Flip Filtering + Click-to-Expand
+    // 3. Project Board: GSAP Flip Filtering + Shared-Element Spotlight Modal
     // ----------------------------------------------------------------------
     const board = document.getElementById("projects-board");
     const boardFilterBtns = document.querySelectorAll("[data-board-filter]");
     const systemCards = board ? gsapLib.utils.toArray(".system-card", board) : [];
 
+    const modal = document.getElementById("project-modal");
+    const modalBackdrop = modal?.querySelector(".project-modal-backdrop");
+    const modalSheet = modal?.querySelector(".project-modal-sheet");
+    const modalLaser = modal?.querySelector(".project-modal-laser");
+    const modalTopbar = modal?.querySelector(".project-modal-topbar");
+    const modalMediaSlot = document.getElementById("project-modal-media");
+    const modalBody = document.getElementById("project-modal-body");
+    const modalCounter = document.getElementById("project-modal-counter");
+    const modalPrevBtn = document.getElementById("project-modal-prev");
+    const modalNextBtn = document.getElementById("project-modal-next");
+    const modalCloseBtn = document.getElementById("project-modal-close");
+
     if (board && systemCards.length) {
       let currentFilter = "all";
+      let activeCard = null;
+      let originFrame = null;
+      let activeMedia = null;
+      let isAnimatingModal = false;
 
-      const setCardExpandedUI = (card, expanded) => {
-        card.classList.toggle("is-expanded", expanded);
-        card.setAttribute("aria-expanded", String(expanded));
-        const toggleBtn = card.querySelector("[data-expand-toggle]");
-        if (toggleBtn) {
-          toggleBtn.textContent = expanded ? "Close −" : "Expand +";
-          toggleBtn.setAttribute("aria-expanded", String(expanded));
+      const CHANNEL_MAP = {
+        blue: "#2D8CFF",
+        yellow: "#F5C400",
+        green: "#22D36B",
+        red: "#FF3B30"
+      };
+
+      const ensureMediaPlaying = (el) => {
+        if (!el || el.tagName !== "VIDEO") return;
+        if (el.readyState === 0) el.load();
+        const p = el.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      };
+
+      const ensureCardVideoPlaying = (card) => ensureMediaPlaying(card?.querySelector("video"));
+
+      const getVisibleCards = () => systemCards.filter((c) => !c.classList.contains("is-hidden"));
+
+      const populateModalBody = (card, visibleCards) => {
+        if (!modalBody || !modalSheet) return;
+        const accent = CHANNEL_MAP[card.dataset.channel] || "#F5C400";
+        modalSheet.style.setProperty("--modal-accent", accent);
+
+        const idx = Math.max(0, visibleCards.indexOf(card));
+        if (modalCounter) {
+          modalCounter.textContent = `${String(idx + 1).padStart(2, "0")} / ${String(visibleCards.length).padStart(2, "0")}`;
+        }
+
+        const year = card.querySelector(".system-card-index")?.textContent?.trim() || "";
+        const domain = card.querySelector(".system-card-domain")?.textContent?.trim() || "";
+        const title = card.querySelector(".system-card-title")?.textContent?.trim() || "";
+        const desc = card.querySelector(".system-card-desc")?.textContent?.trim() || "";
+        const metricsHtml = card.querySelector(".system-card-metrics")?.innerHTML || "";
+        const stackHtml = card.querySelector(".system-card-stack")?.innerHTML || "";
+        const repoUrl = card.querySelector("a[href]")?.getAttribute("href") || "#";
+
+        modalBody.innerHTML = `
+          <div class="project-modal-top-meta project-modal-stagger">
+            <span style="color:${accent}">${domain}</span>
+            <span class="mono" style="color:var(--text-muted)">${year}</span>
+          </div>
+          <h3 id="project-modal-title" class="project-modal-title project-modal-stagger">${title}</h3>
+          <p class="project-modal-desc project-modal-stagger">${desc}</p>
+          <div class="project-modal-metrics project-modal-stagger">${metricsHtml}</div>
+          <div class="project-modal-stack project-modal-stagger">${stackHtml}</div>
+          <div class="project-modal-actions project-modal-stagger">
+            <a class="btn btn-primary" href="${repoUrl}" target="_blank" rel="noopener noreferrer">
+              <span class="btn-content">GitHub <span class="arrow-shift" aria-hidden="true">↗</span></span>
+            </a>
+            <button type="button" class="btn btn-secondary" data-modal-close-btn>
+              <span class="btn-content">Close</span>
+            </button>
+          </div>
+        `;
+
+        modalBody.querySelector("[data-modal-close-btn]")?.addEventListener("click", closeProjectModal);
+      };
+
+      const openProjectModal = (card) => {
+        if (!modal || !modalMediaSlot || !modalSheet || isAnimatingModal || activeCard === card) return;
+        const frameEl = card.querySelector(".system-media-frame");
+        const mediaEl = frameEl?.querySelector("video, img");
+        if (!frameEl || !mediaEl) return;
+
+        isAnimatingModal = true;
+        activeCard = card;
+        originFrame = frameEl;
+        activeMedia = mediaEl;
+
+        gsapLib.set(card, { rotationX: 0, rotationY: 0, scaleX: 1, scaleY: 1 });
+        gsapLib.set(mediaEl, { clearProps: "transform" });
+
+        if (lenis) lenis.stop();
+        document.body.style.overflow = "hidden";
+
+        const visibleCards = getVisibleCards();
+        populateModalBody(card, visibleCards);
+
+        modal.hidden = false;
+        gsapLib.set(modalSheet, { clearProps: "transform,opacity" });
+        modalSheet.style.overflow = "visible";
+        modalMediaSlot.style.overflow = "visible";
+
+        const state = FlipLib ? FlipLib.getState(mediaEl) : null;
+
+        card.classList.add("is-modal-origin");
+        card.setAttribute("aria-expanded", "true");
+        modalMediaSlot.appendChild(mediaEl);
+        ensureMediaPlaying(mediaEl);
+
+        if (modalBackdrop) {
+          gsapLib.fromTo(modalBackdrop, { opacity: 0 }, { opacity: 1, duration: 0.34, ease: "power2.out" });
+        }
+        gsapLib.fromTo(
+          modalSheet,
+          {
+            backgroundColor: "rgba(11, 14, 19, 0)",
+            borderColor: "rgba(255, 255, 255, 0)",
+            boxShadow: "0 0 0 rgba(0, 0, 0, 0)"
+          },
+          {
+            backgroundColor: "#0B0E13",
+            borderColor: "rgba(255, 255, 255, 0.22)",
+            boxShadow: "0 28px 80px rgba(0, 0, 0, 0.78)",
+            duration: 0.36,
+            ease: "power2.out"
+          }
+        );
+        if (modalTopbar) {
+          gsapLib.fromTo(modalTopbar, { opacity: 0, y: -6 }, { opacity: 1, y: 0, duration: 0.3, delay: 0.12, ease: "power2.out" });
+        }
+        if (modalLaser) {
+          gsapLib.fromTo(modalLaser, { scaleX: 0 }, { scaleX: 1, duration: 0.5, delay: 0.08, ease: "expo.out" });
+        }
+        gsapLib.to(board, { opacity: 0.42, scale: 0.985, duration: 0.38, ease: "power3.out", overwrite: "auto" });
+
+        if (modalBody) {
+          gsapLib.fromTo(
+            modalBody.querySelectorAll(".project-modal-stagger"),
+            { opacity: 0, y: 16 },
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.4,
+              delay: 0.16,
+              stagger: 0.035,
+              ease: "power3.out",
+              clearProps: "transform,opacity"
+            }
+          );
+        }
+
+        const finishOpen = () => {
+          gsapLib.set(mediaEl, { clearProps: "transform,zIndex" });
+          modalSheet.style.overflow = "";
+          modalMediaSlot.style.overflow = "";
+          isAnimatingModal = false;
+          modalCloseBtn?.focus({ preventScroll: true });
+        };
+
+        if (FlipLib && state) {
+          FlipLib.from(state, {
+            duration: 0.54,
+            ease: "expo.inOut",
+            absolute: true,
+            zIndex: 99,
+            onComplete: finishOpen
+          });
+        } else {
+          finishOpen();
         }
       };
 
-      const ensureCardVideoPlaying = (card) => {
-        const vid = card.querySelector("video");
-        if (!vid) return;
-        if (vid.readyState === 0) vid.load();
-        const p = vid.play();
-        if (p && typeof p.catch === "function") p.catch(() => {});
+      const closeProjectModal = () => {
+        if (!modal || !activeCard || !originFrame || !activeMedia || isAnimatingModal) return;
+        isAnimatingModal = true;
+
+        const r = activeCard.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > window.innerHeight) {
+          activeCard.scrollIntoView({ behavior: "instant", block: "center" });
+        }
+
+        modalSheet.style.overflow = "visible";
+        modalMediaSlot.style.overflow = "visible";
+
+        if (modalBody) {
+          gsapLib.to(modalBody.querySelectorAll(".project-modal-stagger"), {
+            opacity: 0,
+            y: 10,
+            duration: 0.2,
+            ease: "power2.in"
+          });
+        }
+        if (modalTopbar) gsapLib.to(modalTopbar, { opacity: 0, duration: 0.2, ease: "power2.in" });
+        if (modalLaser) gsapLib.to(modalLaser, { scaleX: 0, duration: 0.22, ease: "power2.in" });
+        if (modalBackdrop) gsapLib.to(modalBackdrop, { opacity: 0, duration: 0.34, ease: "power2.out" });
+        gsapLib.to(modalSheet, {
+          backgroundColor: "rgba(11, 14, 19, 0)",
+          borderColor: "rgba(255, 255, 255, 0)",
+          boxShadow: "0 0 0 rgba(0, 0, 0, 0)",
+          duration: 0.3,
+          ease: "power2.out"
+        });
+        gsapLib.to(board, {
+          opacity: 1,
+          scale: 1,
+          duration: 0.38,
+          ease: "power3.out",
+          clearProps: "transform,opacity"
+        });
+
+        const cardToFinish = activeCard;
+        const frameToFinish = originFrame;
+        const mediaToFinish = activeMedia;
+
+        const finishClose = () => {
+          frameToFinish.appendChild(mediaToFinish);
+          gsapLib.set(mediaToFinish, { clearProps: "all" });
+          gsapLib.set(modalSheet, { clearProps: "backgroundColor,borderColor,boxShadow,overflow,transform,opacity" });
+          if (modalTopbar) gsapLib.set(modalTopbar, { clearProps: "transform,opacity" });
+          modalMediaSlot.style.overflow = "";
+          modal.hidden = true;
+          cardToFinish.classList.remove("is-modal-origin");
+          cardToFinish.setAttribute("aria-expanded", "false");
+          activeCard = null;
+          originFrame = null;
+          activeMedia = null;
+          isAnimatingModal = false;
+          document.body.style.overflow = "";
+          if (lenis) lenis.start();
+          cardToFinish.focus({ preventScroll: true });
+        };
+
+        if (FlipLib && typeof FlipLib.fit === "function") {
+          gsapLib.set(mediaToFinish, { zIndex: 99 });
+          FlipLib.fit(mediaToFinish, frameToFinish, {
+            duration: 0.48,
+            ease: "expo.inOut",
+            scale: true,
+            absolute: true,
+            onComplete: finishClose
+          });
+        } else {
+          finishClose();
+        }
       };
+
+      const stepModal = (dir) => {
+        if (!activeCard || !modal || modal.hidden || isAnimatingModal) return;
+        const visibleCards = getVisibleCards();
+        if (visibleCards.length < 2) return;
+
+        const curIdx = visibleCards.indexOf(activeCard);
+        const nextCard = visibleCards[(curIdx + dir + visibleCards.length) % visibleCards.length];
+        const nextFrame = nextCard.querySelector(".system-media-frame");
+        const nextMedia = nextFrame?.querySelector("video, img");
+        if (!nextFrame || !nextMedia) return;
+
+        isAnimatingModal = true;
+
+        // Return previous media to its slot cleanly
+        originFrame.appendChild(activeMedia);
+        gsapLib.set(activeMedia, { clearProps: "all" });
+        activeCard.classList.remove("is-modal-origin");
+        activeCard.setAttribute("aria-expanded", "false");
+
+        // Switch active references
+        activeCard = nextCard;
+        originFrame = nextFrame;
+        activeMedia = nextMedia;
+        activeCard.classList.add("is-modal-origin");
+        activeCard.setAttribute("aria-expanded", "true");
+
+        populateModalBody(activeCard, visibleCards);
+        modalMediaSlot.appendChild(activeMedia);
+        ensureMediaPlaying(activeMedia);
+
+        if (modalLaser) {
+          gsapLib.fromTo(modalLaser, { scaleX: 0 }, { scaleX: 1, duration: 0.42, ease: "expo.out" });
+        }
+
+        const startClip = dir > 0 ? "inset(0% 0% 0% 8% round 2px)" : "inset(0% 8% 0% 0% round 2px)";
+        gsapLib.fromTo(
+          modalMediaSlot,
+          { clipPath: startClip, opacity: 0.55 },
+          {
+            clipPath: "inset(0% 0% 0% 0% round 2px)",
+            opacity: 1,
+            duration: 0.36,
+            ease: "power3.out",
+            clearProps: "clipPath,opacity",
+            onComplete: () => { isAnimatingModal = false; }
+          }
+        );
+
+        if (modalBody) {
+          gsapLib.fromTo(
+            modalBody.querySelectorAll(".project-modal-stagger"),
+            { opacity: 0, x: dir * 18 },
+            {
+              opacity: 1,
+              x: 0,
+              duration: 0.34,
+              stagger: 0.025,
+              ease: "power3.out",
+              clearProps: "transform,opacity"
+            }
+          );
+        }
+      };
+
+      modal?.querySelectorAll("[data-modal-close]").forEach((el) => {
+        el.addEventListener("click", closeProjectModal);
+      });
+      modalPrevBtn?.addEventListener("click", () => stepModal(-1));
+      modalNextBtn?.addEventListener("click", () => stepModal(1));
+      document.addEventListener("keydown", (e) => {
+        if (!modal || modal.hidden) return;
+        if (e.key === "Escape") closeProjectModal();
+        if (e.key === "ArrowLeft") stepModal(-1);
+        if (e.key === "ArrowRight") stepModal(1);
+      });
 
       // Replayable staggered entrance on scroll
       gsapLib.set(systemCards, { opacity: 0, y: 24 });
@@ -653,18 +1023,19 @@
           });
         },
         onLeave: (batch) => {
-          const visible = batch.filter((el) => !el.classList.contains("is-hidden") && !el.classList.contains("is-expanded"));
+          const visible = batch.filter((el) => !el.classList.contains("is-hidden") && !el.classList.contains("is-modal-origin"));
           if (visible.length) gsapLib.set(visible, { opacity: 0, y: -16 });
         },
         onLeaveBack: (batch) => {
-          const visible = batch.filter((el) => !el.classList.contains("is-hidden") && !el.classList.contains("is-expanded"));
+          const visible = batch.filter((el) => !el.classList.contains("is-hidden") && !el.classList.contains("is-modal-origin"));
           if (visible.length) gsapLib.set(visible, { opacity: 0, y: 20 });
         }
       });
 
-      // Flip domain filter switching
+      // Flip domain filter switching (clean layout slide, zero distortion)
       boardFilterBtns.forEach((btn) => {
         btn.addEventListener("click", () => {
+          if (activeCard) closeProjectModal();
           const nextFilter = btn.dataset.boardFilter || "all";
           if (nextFilter === currentFilter) return;
           currentFilter = nextFilter;
@@ -673,40 +1044,35 @@
             b.setAttribute("aria-pressed", String(b === btn))
           );
 
-          // Reset active tilt/proximity transforms so Flip measures clean rects
           gsapLib.set(systemCards, { rotationX: 0, rotationY: 0, scaleX: 1, scaleY: 1 });
           const state = FlipLib ? FlipLib.getState(systemCards) : null;
 
           systemCards.forEach((card) => {
             const domains = (card.dataset.domain || "").split(/\s+/);
             const matches = nextFilter === "all" || domains.includes(nextFilter);
-            if (!matches && card.classList.contains("is-expanded")) {
-              setCardExpandedUI(card, false);
-            }
             card.classList.toggle("is-hidden", !matches);
             card.style.display = matches ? "" : "none";
             if (matches) {
               ensureCardVideoPlaying(card);
             }
           });
-          board.classList.toggle("has-active", !!board.querySelector(".system-card.is-expanded:not(.is-hidden)"));
 
           if (FlipLib && state) {
             FlipLib.from(state, {
-              duration: 0.56,
+              duration: 0.5,
               ease: "power3.inOut",
               absolute: ".system-card",
-              scale: true,
+              scale: false,
               stagger: 0.03,
               prune: true,
               onEnter: (els) =>
                 gsapLib.fromTo(
                   els,
-                  { opacity: 0, scale: 0.92 },
-                  { opacity: 1, scale: 1, duration: 0.4, ease: "power2.out" }
+                  { opacity: 0, y: 14 },
+                  { opacity: 1, y: 0, duration: 0.38, ease: "power2.out", clearProps: "transform,opacity" }
                 ),
               onLeave: (els) =>
-                gsapLib.to(els, { opacity: 0, scale: 0.92, duration: 0.25 }),
+                gsapLib.to(els, { opacity: 0, scale: 0.94, duration: 0.24 }),
               onComplete: () => {
                 systemCards.forEach((c) => {
                   if (!c.classList.contains("is-hidden")) {
@@ -724,86 +1090,14 @@
         });
       });
 
-      // Click-to-focus Flip grow/shrink (swaps cleanly when clicking another)
-      const toggleExpandCard = (card) => {
-        const visibleCards = systemCards.filter((c) => !c.classList.contains("is-hidden"));
-        const willExpand = !card.classList.contains("is-expanded");
-
-        // Clear tilt & proximity scale before measuring Flip state
-        gsapLib.set(visibleCards, { rotationX: 0, rotationY: 0, scaleX: 1, scaleY: 1 });
-        const flipTargets = [
-          ...visibleCards,
-          ...visibleCards.map((c) => c.querySelector(".system-media-frame")).filter(Boolean)
-        ];
-        const state = FlipLib ? FlipLib.getState(flipTargets, { props: "opacity" }) : null;
-
-        visibleCards.forEach((c) => {
-          setCardExpandedUI(c, c === card ? willExpand : false);
-        });
-        board.classList.toggle("has-active", willExpand);
-
-        if (willExpand) {
-          ensureCardVideoPlaying(card);
-        }
-
-        if (FlipLib && state) {
-          FlipLib.from(state, {
-            duration: 0.62,
-            ease: "power3.inOut",
-            absolute: ".system-card",
-            nested: true,
-            scale: true,
-            prune: true,
-            onComplete: () => {
-              ScrollTriggerLib.refresh();
-              if (lenis) lenis.resize();
-            }
-          });
-        } else {
-          ScrollTriggerLib.refresh();
-          if (lenis) lenis.resize();
-        }
-
-        if (willExpand) {
-          const stackPills = card.querySelectorAll(".system-card-stack .spec-pill");
-          if (stackPills.length) {
-            gsapLib.fromTo(
-              stackPills,
-              { opacity: 0, y: 6 },
-              {
-                opacity: 1,
-                y: 0,
-                duration: 0.28,
-                delay: 0.16,
-                stagger: 0.03,
-                ease: "power2.out",
-                clearProps: "transform,opacity"
-              }
-            );
-          }
-
-          requestAnimationFrame(() => {
-            const rect = card.getBoundingClientRect();
-            if (rect.top < 84 || rect.top > window.innerHeight * 0.72) {
-              if (lenis) {
-                lenis.scrollTo(card, { offset: -96, duration: 0.55 });
-              } else {
-                card.scrollIntoView({ behavior: "smooth", block: "nearest" });
-              }
-            }
-          });
-        }
-      };
-
       systemCards.forEach((card) => {
         if (finePointer) {
           card.addEventListener("pointerenter", () => ensureCardVideoPlaying(card));
         }
 
         card.addEventListener("click", (e) => {
-          // Never hijack direct repository links
           if (e.target.closest("a")) return;
-          toggleExpandCard(card);
+          openProjectModal(card);
         });
 
         card.addEventListener("keydown", (e) => {
@@ -811,15 +1105,15 @@
           if (e.key === "Enter" || e.key === " ") {
             if (e.target.closest("button")) return;
             e.preventDefault();
-            toggleExpandCard(card);
+            openProjectModal(card);
           }
         });
       });
 
       window.__PROJECT_BOARD__ = {
         getFilter: () => currentFilter,
-        getVisibleCount: () => systemCards.filter((c) => !c.classList.contains("is-hidden")).length,
-        getExpandedCard: () => board.querySelector(".system-card.is-expanded")
+        getVisibleCount: () => getVisibleCards().length,
+        getExpandedCard: () => activeCard
       };
     }
 
