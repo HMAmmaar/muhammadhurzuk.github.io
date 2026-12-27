@@ -11,7 +11,7 @@ const FEATURED_SYSTEMS = [
     category: "robotics",
     domains: ["robotics", "simulation"],
     channel: "blue",
-    pos: { x: 20, y: 19 },
+    pos: { x: 18, y: 19 },
     links: ["02", "05", "04"],
     domain: "Autonomous Fleet · MuJoCo 4.0",
     title: "Highams Park Autonomous Spot Fleet (ECO SWARM)",
@@ -38,7 +38,7 @@ const FEATURED_SYSTEMS = [
     category: "robotics",
     domains: ["simulation", "robotics"],
     channel: "yellow",
-    pos: { x: 52, y: 19 },
+    pos: { x: 50, y: 19 },
     links: ["01", "03"],
     domain: "Open-Source Physics Plugin · MuJoCo",
     title: "granular_mujoco: 3D Granular & RFT Simulator",
@@ -90,7 +90,7 @@ const FEATURED_SYSTEMS = [
     category: "robotics",
     domains: ["robotics"],
     channel: "blue",
-    pos: { x: 20, y: 52 },
+    pos: { x: 18, y: 52 },
     links: ["01"],
     domain: "Science Fair 2025 · Holonomic Robotics",
     title: "Holonomic X-Drive Robot",
@@ -117,7 +117,7 @@ const FEATURED_SYSTEMS = [
     domains: ["simulation", "software"],
     channel: "green",
     wip: true,
-    pos: { x: 52, y: 52 },
+    pos: { x: 50, y: 52 },
     links: ["02", "06", "07"],
     domain: "Optimal Control · CasADi & IPOPT",
     title: "Karting Track Line Solver",
@@ -169,7 +169,7 @@ const FEATURED_SYSTEMS = [
     category: "algorithms",
     domains: ["software"],
     channel: "red",
-    pos: { x: 52, y: 84 },
+    pos: { x: 50, y: 82 },
     links: ["01", "07"],
     domain: "Systems Programming · C11 & Pathfinding",
     title: "Relic Rush: Fog-Aware Multi-Algorithm Engine",
@@ -335,22 +335,20 @@ if (typeof window !== "undefined") {
     const viewButtons = document.querySelectorAll("[data-systems-view]");
     const filterButtons = document.querySelectorAll("[data-board-filter]");
     const mapCanvas = document.getElementById("systems-map-canvas");
-    const mapStage = document.getElementById("systems-map-stage");
     const wiresSvg = document.getElementById("systems-map-wires");
     const nodesHost = document.getElementById("systems-map-nodes");
     const inspector = document.getElementById("systems-inspector");
-    const zoomInBtn = document.getElementById("sys-zoom-in");
-    const zoomOutBtn = document.getElementById("sys-zoom-out");
-    const zoomResetBtn = document.getElementById("sys-zoom-reset");
 
     if (!mapCanvas || !nodesHost || !inspector) return;
+
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const finePointerQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const desktopLayoutQuery = window.matchMedia("(min-width: 960px)");
 
     let activeFilter = "all";
     let selectedId = FEATURED_SYSTEMS[0].id;
     let hoveredId = null;
-    let scale = 1;
-    let panX = 0;
-    let panY = 0;
+    let hoverPreviewTimer = null;
 
     const sysById = Object.fromEntries(FEATURED_SYSTEMS.map((s) => [s.id, s]));
 
@@ -395,8 +393,8 @@ if (typeof window !== "undefined") {
 
       // Coordinate silkscreen ticks (A–C top, 1–3 left)
       [
-        { x: 200, label: "A" },
-        { x: 520, label: "B" },
+        { x: 180, label: "A" },
+        { x: 500, label: "B" },
         { x: 820, label: "C" }
       ].forEach(({ x, label }) => {
         const t = addSvg("text", { x, y: 38, "text-anchor": "middle", class: "pcb-coord-label" });
@@ -534,20 +532,83 @@ if (typeof window !== "undefined") {
 
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
+        if (hoverPreviewTimer) {
+          clearTimeout(hoverPreviewTimer);
+          hoverPreviewTimer = null;
+        }
         selectSystem(sys.id, true);
+        if (!desktopLayoutQuery.matches) {
+          inspector.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "nearest" });
+        }
       });
+
+      if (window.gsap && desktopLayoutQuery.matches && !prefersReducedMotion) {
+        window.gsap.set(btn, { xPercent: -50, yPercent: -50 });
+      }
+
       btn.addEventListener("pointerenter", () => {
         hoveredId = sys.id;
         syncHighlights();
+        if (finePointerQuery.matches && desktopLayoutQuery.matches) {
+          if (window.gsap && !prefersReducedMotion) {
+            window.gsap.to(btn, {
+              xPercent: -50,
+              yPercent: -50,
+              x: 0,
+              y: -4,
+              scale: 1.03,
+              duration: 0.26,
+              ease: "power3.out",
+              overwrite: "auto"
+            });
+          }
+          if (hoverPreviewTimer) clearTimeout(hoverPreviewTimer);
+          hoverPreviewTimer = setTimeout(() => {
+            hoverPreviewTimer = null;
+            if (hoveredId === sys.id && selectedId !== sys.id && matchesFilter(sys)) {
+              selectSystem(sys.id, true);
+            }
+          }, 90);
+        }
       });
+
       btn.addEventListener("pointerleave", () => {
+        if (hoverPreviewTimer) {
+          clearTimeout(hoverPreviewTimer);
+          hoverPreviewTimer = null;
+        }
         hoveredId = null;
         syncHighlights();
+        if (finePointerQuery.matches && desktopLayoutQuery.matches && window.gsap && !prefersReducedMotion) {
+          window.gsap.to(btn, {
+            xPercent: -50,
+            yPercent: -50,
+            x: 0,
+            y: 0,
+            scale: 1,
+            duration: 0.24,
+            ease: "power2.out",
+            overwrite: "auto"
+          });
+        }
       });
 
       nodesHost.appendChild(btn);
       nodeEls.set(sys.id, btn);
     });
+
+    if (desktopLayoutQuery.addEventListener) {
+      desktopLayoutQuery.addEventListener("change", (ev) => {
+        if (!window.gsap) return;
+        nodeEls.forEach((el) => {
+          if (ev.matches && !prefersReducedMotion) {
+            window.gsap.set(el, { xPercent: -50, yPercent: -50, x: 0, y: 0, scale: 1 });
+          } else {
+            window.gsap.set(el, { clearProps: "transform" });
+          }
+        });
+      });
+    }
 
     const matchesFilter = (sys) => activeFilter === "all" || sys.domains.includes(activeFilter);
 
@@ -657,21 +718,24 @@ if (typeof window !== "undefined") {
         chip.addEventListener("click", () => selectSystem(chip.dataset.jumpSys, true));
       });
 
-      if (animate && window.gsap) {
+      if (animate && window.gsap && !prefersReducedMotion) {
         const inner = inspector.querySelector(".repo-insp-inner");
+        const media = inspector.querySelector(".sys-insp-media");
+        if (media) {
+          window.gsap.fromTo(
+            media,
+            { clipPath: "inset(0% 0% 10% 0% round 2px)" },
+            { clipPath: "inset(0% 0% 0% 0% round 2px)", duration: 0.34, ease: "power3.out", clearProps: "clipPath" }
+          );
+        }
         if (inner) {
           window.gsap.fromTo(
             inner,
-            { opacity: 0, y: 8 },
-            { opacity: 1, y: 0, duration: 0.28, ease: "power2.out", clearProps: "transform,opacity" }
+            { opacity: 0, y: 10 },
+            { opacity: 1, y: 0, duration: 0.32, ease: "power3.out", clearProps: "transform,opacity" }
           );
         }
       }
-    };
-
-    const applyMapTransform = () => {
-      if (!mapStage) return;
-      mapStage.style.transform = `translate3d(${panX.toFixed(1)}px, ${panY.toFixed(1)}px, 0) scale(${scale.toFixed(2)})`;
     };
 
     const selectSystem = (id, animate = true) => {
@@ -680,53 +744,6 @@ if (typeof window !== "undefined") {
       syncHighlights();
       renderInspector(sysById[id], animate);
     };
-
-    // Drag-to-pan + Zoom controls
-    if (mapStage) {
-      let panning = false;
-      let startX = 0;
-      let startY = 0;
-      let basePanX = 0;
-      let basePanY = 0;
-
-      mapCanvas.addEventListener("pointerdown", (e) => {
-        if (e.target.closest("button, a")) return;
-        panning = true;
-        startX = e.clientX;
-        startY = e.clientY;
-        basePanX = panX;
-        basePanY = panY;
-        mapCanvas.classList.add("is-panning");
-        mapCanvas.setPointerCapture?.(e.pointerId);
-      });
-      mapCanvas.addEventListener("pointermove", (e) => {
-        if (!panning) return;
-        panX = Math.max(-220, Math.min(220, basePanX + (e.clientX - startX)));
-        panY = Math.max(-160, Math.min(160, basePanY + (e.clientY - startY)));
-        applyMapTransform();
-      });
-      const stopPan = () => {
-        panning = false;
-        mapCanvas.classList.remove("is-panning");
-      };
-      mapCanvas.addEventListener("pointerup", stopPan);
-      mapCanvas.addEventListener("pointercancel", stopPan);
-    }
-
-    zoomInBtn?.addEventListener("click", () => {
-      scale = Math.min(1.45, scale + 0.15);
-      applyMapTransform();
-    });
-    zoomOutBtn?.addEventListener("click", () => {
-      scale = Math.max(0.75, scale - 0.15);
-      applyMapTransform();
-    });
-    zoomResetBtn?.addEventListener("click", () => {
-      scale = 1;
-      panX = 0;
-      panY = 0;
-      applyMapTransform();
-    });
 
     // Sync #systems domain filters with the Map highlight
     filterButtons.forEach((btn) => {

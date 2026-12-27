@@ -21,8 +21,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="tokens.css">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="tokens.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=3">
 
   <!-- Lenis + GSAP 3.15.0 Suite via jsDelivr CDN -->
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js" defer></script>
@@ -32,8 +32,8 @@
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/DrawSVGPlugin.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/ScrambleTextPlugin.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/Flip.min.js" defer></script>
-  <script src="projects.js" defer></script>
-  <script src="motion.js" defer></script>
+  <script src="projects.js?v=3" defer></script>
+  <script src="motion.js?v=3" defer></script>
 </head>
 <body id="top">
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -284,7 +284,7 @@
             </h2>
           </div>
         <p class="section-intro">
-          Explore projects on the interactive circuit map or switch to Grid view. Click any project node to preview its video live.
+          Hover any chip on desktop (or tap on mobile) to preview its video live, or switch to Grid view.
         </p>
         </div>
 
@@ -304,17 +304,12 @@
 
         <!-- Interactive 2D Video Project Map (Default) -->
         <div class="systems-map-shell" id="systems-map-shell">
-          <div class="repo-map-canvas systems-map-canvas" id="systems-map-canvas" aria-label="Interactive PCB project schematic. Drag to pan or tap any IC chip (U1–U7) to watch its live video preview.">
+          <div class="repo-map-canvas systems-map-canvas" id="systems-map-canvas" aria-label="Interactive PCB project schematic. Hover on desktop or tap on mobile on any IC chip (U1–U7) to preview its live video.">
             <div class="repo-map-stage" id="systems-map-stage">
               <svg class="repo-map-wires" id="systems-map-wires" viewBox="0 0 1000 540" preserveAspectRatio="none" fill="none" aria-hidden="true"></svg>
               <div class="repo-map-nodes" id="systems-map-nodes"></div>
             </div>
-            <div class="repo-map-controls" role="group" aria-label="Map zoom controls">
-              <button type="button" class="map-ctrl-btn" id="sys-zoom-out" aria-label="Zoom out">−</button>
-              <button type="button" class="map-ctrl-btn" id="sys-zoom-reset">Reset</button>
-              <button type="button" class="map-ctrl-btn" id="sys-zoom-in" aria-label="Zoom in">+</button>
-            </div>
-            <span class="repo-map-hint" aria-hidden="true">Drag to pan · Click a project</span>
+            <span class="repo-map-hint" aria-hidden="true">Hover or tap any IC chip to preview</span>
           </div>
 
           <aside class="repo-inspector systems-inspector" id="systems-inspector" aria-live="polite" aria-label="Selected project video preview and details">
