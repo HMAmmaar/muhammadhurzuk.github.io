@@ -11,7 +11,7 @@ const FEATURED_SYSTEMS = [
     category: "robotics",
     domains: ["robotics", "simulation"],
     channel: "blue",
-    pos: { x: 18, y: 21 },
+    pos: { x: 21, y: 22 },
     links: ["02", "05", "04"],
     domain: "Autonomous Fleet · MuJoCo 4.0",
     title: "Highams Park Autonomous Spot Fleet (ECO SWARM)",
@@ -38,7 +38,7 @@ const FEATURED_SYSTEMS = [
     category: "robotics",
     domains: ["simulation", "robotics"],
     channel: "yellow",
-    pos: { x: 50, y: 21 },
+    pos: { x: 50, y: 22 },
     links: ["01", "03"],
     domain: "Open-Source Physics Plugin · MuJoCo",
     title: "granular_mujoco: 3D Granular & RFT Simulator",
@@ -64,7 +64,7 @@ const FEATURED_SYSTEMS = [
     category: "hardware",
     domains: ["cad"],
     channel: "yellow",
-    pos: { x: 82, y: 21 },
+    pos: { x: 79, y: 22 },
     links: ["03", "07"],
     domain: "Mechanical CAD · Onshape Assembly",
     title: "F1 Car CAD: Aerodynamic Chassis & Wings",
@@ -90,7 +90,7 @@ const FEATURED_SYSTEMS = [
     category: "robotics",
     domains: ["robotics"],
     channel: "blue",
-    pos: { x: 18, y: 52 },
+    pos: { x: 21, y: 52 },
     links: ["01"],
     domain: "Science Fair 2025 · Holonomic Robotics",
     title: "Holonomic X-Drive Robot",
@@ -143,7 +143,7 @@ const FEATURED_SYSTEMS = [
     category: "algorithms",
     domains: ["simulation", "software"],
     channel: "green",
-    pos: { x: 82, y: 52 },
+    pos: { x: 79, y: 52 },
     links: ["03", "06", "04"],
     domain: "Motorsport Simulation · Python & Pygame",
     title: "Python F1 Car Simulator",
@@ -169,7 +169,7 @@ const FEATURED_SYSTEMS = [
     category: "algorithms",
     domains: ["software"],
     channel: "red",
-    pos: { x: 50, y: 82 },
+    pos: { x: 50, y: 81 },
     links: ["01", "07"],
     domain: "Systems Programming · C11 & Pathfinding",
     title: "Relic Rush: Fog-Aware Multi-Algorithm Engine",
@@ -454,9 +454,18 @@ if (typeof window !== "undefined") {
     const edgeEls = [];
     const nodeEls = new Map();
 
-    // Build SVG PCB substrate (mounting holes, silkscreen border, coords, passive bus rails)
-    if (wiresSvg) {
+    // Build 1:1 pixel-matched SVG PCB substrate (zero oval/text distortion)
+    const renderPcbSvg = () => {
+      if (!wiresSvg) return;
+      const W = Math.round(mapCanvas.clientWidth || 0);
+      const H = Math.round(mapCanvas.clientHeight || 0);
+      if (W < 100 || H < 100) return;
+
+      wiresSvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      wiresSvg.setAttribute("preserveAspectRatio", "xMidYMid meet");
       wiresSvg.innerHTML = "";
+      edgeEls.length = 0;
+
       const addSvg = (tag, attrs) => {
         const el = document.createElementNS(SVG_NS, tag);
         Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, String(v)));
@@ -464,59 +473,61 @@ if (typeof window !== "undefined") {
         return el;
       };
 
-      // Subtle silkscreen board perimeter
+      // Silkscreen board perimeter
       addSvg("rect", {
-        x: 16, y: 16, width: 968, height: 508, rx: 10,
+        x: 14, y: 14, width: W - 28, height: H - 28, rx: 10,
         fill: "none", stroke: "rgba(255,255,255,0.10)", "stroke-width": 1.2,
         class: "pcb-silk-border"
       });
       addSvg("rect", {
-        x: 24, y: 24, width: 952, height: 492, rx: 6,
-        fill: "none", stroke: "rgba(255,255,255,0.04)", "stroke-width": 1,
+        x: 22, y: 22, width: W - 44, height: H - 44, rx: 6,
+        fill: "none", stroke: "rgba(255,255,255,0.045)", "stroke-width": 1,
         "stroke-dasharray": "4 6"
       });
 
       // Coordinate silkscreen ticks (A–C top, 1–3 left)
       [
-        { x: 180, label: "A" },
-        { x: 500, label: "B" },
-        { x: 820, label: "C" }
+        { x: W * 0.21, label: "A" },
+        { x: W * 0.5, label: "B" },
+        { x: W * 0.79, label: "C" }
       ].forEach(({ x, label }) => {
-        const t = addSvg("text", { x, y: 38, "text-anchor": "middle", class: "pcb-coord-label" });
+        const t = addSvg("text", { x: x.toFixed(1), y: 38, "text-anchor": "middle", class: "pcb-coord-label" });
         t.textContent = label;
       });
       [
-        { y: 103, label: "1" },
-        { y: 281, label: "2" },
-        { y: 454, label: "3" }
+        { y: H * 0.22, label: "1" },
+        { y: H * 0.52, label: "2" },
+        { y: H * 0.81, label: "3" }
       ].forEach(({ y, label }) => {
-        const t = addSvg("text", { x: 38, y: y + 4, "text-anchor": "middle", class: "pcb-coord-label" });
+        const t = addSvg("text", { x: 35, y: (y + 4).toFixed(1), "text-anchor": "middle", class: "pcb-coord-label" });
         t.textContent = label;
       });
 
-      // Tiny corner PCB silkscreen etch
-      const etch = addSvg("text", { x: 960, y: 506, "text-anchor": "end", class: "pcb-etch-label" });
+      // Corner PCB silkscreen etch (kept clear of bottom-right mounting hole)
+      const etch = addSvg("text", { x: W - 52, y: H - 28, "text-anchor": "end", class: "pcb-etch-label" });
       etch.textContent = "4-LAYER BUS · MH-26";
 
-      // 4 Corner mounting holes (annular ring copper pads + dark drill center)
+      // 4 Corner mounting holes (true circular copper pads + dark drill center)
       [
-        [34, 34],
-        [966, 34],
-        [34, 506],
-        [966, 506]
+        [32, 32],
+        [W - 32, 32],
+        [32, H - 32],
+        [W - 32, H - 32]
       ].forEach(([cx, cy]) => {
-        addSvg("circle", { cx, cy, r: 10, fill: "#1b1610", stroke: "rgba(245,196,0,0.42)", "stroke-width": 2.2 });
-        addSvg("circle", { cx, cy, r: 5.2, fill: "#030405", stroke: "rgba(255,255,255,0.16)", "stroke-width": 0.8 });
+        addSvg("circle", { cx, cy, r: 9, fill: "#1b1610", stroke: "rgba(245,196,0,0.42)", "stroke-width": 2 });
+        addSvg("circle", { cx, cy, r: 4.5, fill: "#030405", stroke: "rgba(255,255,255,0.16)", "stroke-width": 0.8 });
       });
 
-      // Subtle background passive copper traces for authentic multi-layer board texture
+      // Subtle background passive copper traces scaled proportionally to W & H
+      const px = (f) => (W * f).toFixed(1);
+      const py = (f) => (H * f).toFixed(1);
       [
-        "M 70 68 L 180 68 L 204 92 L 380 92",
-        "M 930 74 L 830 74 L 806 98 L 650 98",
-        "M 70 460 L 210 460 L 238 432 L 360 432",
-        "M 930 450 L 790 450 L 762 422 L 660 422",
-        "M 110 180 L 140 180 L 156 196 L 156 360 L 180 384",
-        "M 890 190 L 860 190 L 844 206 L 844 370 L 820 394"
+        `M ${px(0.07)} ${py(0.11)} L ${px(0.17)} ${py(0.11)} L ${px(0.20)} ${py(0.14)} L ${px(0.36)} ${py(0.14)}`,
+        `M ${px(0.93)} ${py(0.11)} L ${px(0.83)} ${py(0.11)} L ${px(0.80)} ${py(0.14)} L ${px(0.64)} ${py(0.14)}`,
+        `M ${px(0.08)} ${py(0.86)} L ${px(0.22)} ${py(0.86)} L ${px(0.25)} ${py(0.81)} L ${px(0.38)} ${py(0.81)}`,
+        `M ${px(0.92)} ${py(0.86)} L ${px(0.78)} ${py(0.86)} L ${px(0.75)} ${py(0.81)} L ${px(0.62)} ${py(0.81)}`,
+        `M ${px(0.09)} ${py(0.35)} L ${px(0.13)} ${py(0.35)} L ${px(0.15)} ${py(0.38)} L ${px(0.15)} ${py(0.66)} L ${px(0.18)} ${py(0.69)}`,
+        `M ${px(0.91)} ${py(0.35)} L ${px(0.87)} ${py(0.35)} L ${px(0.85)} ${py(0.38)} L ${px(0.85)} ${py(0.66)} L ${px(0.82)} ${py(0.69)}`
       ].forEach((d) => {
         addSvg("path", {
           d, fill: "none", stroke: "rgba(255,255,255,0.065)", "stroke-width": 1.1,
@@ -526,9 +537,9 @@ if (typeof window !== "undefined") {
 
       // Passive test-point vias
       [
-        [180, 68], [380, 92], [650, 98], [210, 460], [790, 450], [156, 360], [844, 370]
-      ].forEach(([cx, cy]) => {
-        addSvg("circle", { cx, cy, r: 2.3, fill: "#050608", stroke: "rgba(255,255,255,0.14)", "stroke-width": 1 });
+        [0.17, 0.11], [0.36, 0.14], [0.64, 0.14], [0.22, 0.86], [0.78, 0.86], [0.15, 0.66], [0.85, 0.66]
+      ].forEach(([fx, fy]) => {
+        addSvg("circle", { cx: px(fx), cy: py(fy), r: 2.3, fill: "#050608", stroke: "rgba(255,255,255,0.14)", "stroke-width": 1 });
       });
 
       // 45°-chamfered signal bus path builder
@@ -536,29 +547,29 @@ if (typeof window !== "undefined") {
         const dx = x2 - x1;
         const dy = y2 - y1;
         if (Math.abs(dy) < 4 || Math.abs(dx) < 4) {
-          return { d: `M ${x1} ${y1} L ${x2} ${y2}`, vias: [[(x1 + x2) / 2, (y1 + y2) / 2]] };
+          return { d: `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}`, vias: [[(x1 + x2) / 2, (y1 + y2) / 2]] };
         }
         const midX = x1 + dx * frac;
         const dirX = dx >= 0 ? 1 : -1;
         const dirY = dy >= 0 ? 1 : -1;
-        const c = Math.min(22, Math.abs(dy) * 0.36, Math.abs(midX - x1) * 0.45, Math.abs(x2 - midX) * 0.45);
+        const c = Math.min(20, Math.abs(dy) * 0.36, Math.abs(midX - x1) * 0.45, Math.abs(x2 - midX) * 0.45);
         const d = [
-          `M ${x1} ${y1}`,
-          `L ${(midX - c * dirX).toFixed(1)} ${y1}`,
+          `M ${x1.toFixed(1)} ${y1.toFixed(1)}`,
+          `L ${(midX - c * dirX).toFixed(1)} ${y1.toFixed(1)}`,
           `L ${midX.toFixed(1)} ${(y1 + c * dirY).toFixed(1)}`,
           `L ${midX.toFixed(1)} ${(y2 - c * dirY).toFixed(1)}`,
-          `L ${(midX + c * dirX).toFixed(1)} ${y2}`,
-          `L ${x2} ${y2}`
+          `L ${(midX + c * dirX).toFixed(1)} ${y2.toFixed(1)}`,
+          `L ${x2.toFixed(1)} ${y2.toFixed(1)}`
         ].join(" ");
         return { d, vias: [[midX, y1 + c * dirY], [midX, y2 - c * dirY]] };
       };
 
       // Active 4-channel chamfered copper traces + animated signal pulse overlay
       edges.forEach((edge, idx) => {
-        const x1 = edge.a.pos.x * 10;
-        const y1 = edge.a.pos.y * 5.4;
-        const x2 = edge.b.pos.x * 10;
-        const y2 = edge.b.pos.y * 5.4;
+        const x1 = (edge.a.pos.x / 100) * W;
+        const y1 = (edge.a.pos.y / 100) * H;
+        const x2 = (edge.b.pos.x / 100) * W;
+        const y2 = (edge.b.pos.y / 100) * H;
         const frac = 0.5 + ((idx % 3) - 1) * 0.08;
         const { d, vias } = buildChamferPath(x1, y1, x2, y2, frac);
         const color = CHANNEL_HEX[edge.a.channel] || "#2D8CFF";
@@ -583,7 +594,7 @@ if (typeof window !== "undefined") {
 
         edgeEls.push({ edge, path, pulse, viaEls });
       });
-    }
+    };
 
     // Build Surface-Mount IC Package Project Nodes (U1–U7)
     const icRefMap = { "01": "U1", "02": "U2", "06": "U3", "05": "U4", "03": "U5", "07": "U6", "04": "U7" };
@@ -843,6 +854,13 @@ if (typeof window !== "undefined") {
         if (mapShell) mapShell.hidden = mode !== "map";
         if (gridBoard) gridBoard.hidden = mode !== "grid";
 
+        if (mode === "map" && desktopLayoutQuery.matches) {
+          requestAnimationFrame(() => {
+            renderPcbSvg();
+            syncHighlights();
+          });
+        }
+
         const targetPanel = mode === "map" ? mapShell : gridBoard;
         if (targetPanel) {
           targetPanel.querySelectorAll("video").forEach((vid) => {
@@ -865,6 +883,22 @@ if (typeof window !== "undefined") {
       });
     });
 
+    if (typeof ResizeObserver !== "undefined") {
+      let pcbResizeTimer = null;
+      const ro = new ResizeObserver(() => {
+        if (!mapShell || mapShell.hidden || !desktopLayoutQuery.matches) return;
+        if (pcbResizeTimer) clearTimeout(pcbResizeTimer);
+        pcbResizeTimer = setTimeout(() => {
+          renderPcbSvg();
+          syncHighlights();
+        }, 80);
+      });
+      ro.observe(mapCanvas);
+    }
+
+    if (mapShell && !mapShell.hidden && desktopLayoutQuery.matches) {
+      renderPcbSvg();
+    }
     selectSystem(selectedId, false);
   });
 }
