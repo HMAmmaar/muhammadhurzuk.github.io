@@ -13,61 +13,105 @@
   const CHANNELS = ["#2D8CFF", "#F5C400", "#22D36B", "#FF3B30"];
 
   /* ------------------------------------------------------------------------
-     Bold Live 4-Channel Tektronix Oscilloscope Background
-     Real 2nd-order PID step-impulses, phosphor persistence & cursor probe
+     Live 3D LiDAR Topographic Wireframe Terrain & Point-Cloud Scanner
+     Inspired by 1:1 Highams Park DEFRA 1m LiDAR DTM & granular terrain
      ------------------------------------------------------------------------ */
-  const initBackgroundOscilloscope = (isReducedMotion = false, gsapLib = null) => {
+  const initBackgroundLidar = (isReducedMotion = false, gsapLib = null) => {
     const canvas = document.getElementById("bg-circuit-canvas");
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const hexToRgb = (hex) => {
-      const h = hex.replace("#", "");
-      return [
-        parseInt(h.slice(0, 2), 16),
-        parseInt(h.slice(2, 4), 16),
-        parseInt(h.slice(4, 6), 16)
-      ];
+    const RAMP = [
+      [0.0, 45, 140, 255],   // Blue #2D8CFF (valleys)
+      [0.34, 34, 211, 107],  // Green #22D36B (mid-slopes)
+      [0.72, 245, 196, 0],   // Yellow #F5C400 (ridges)
+      [1.0, 255, 59, 48]     // Red #FF3B30 (high crests)
+    ];
+
+    const sampleRamp = (t) => {
+      const u = Math.max(0, Math.min(1, t));
+      for (let i = 1; i < RAMP.length; i++) {
+        if (u <= RAMP[i][0]) {
+          const a = RAMP[i - 1];
+          const b = RAMP[i];
+          const f = (u - a[0]) / (b[0] - a[0] || 1);
+          return [
+            Math.round(a[1] + (b[1] - a[1]) * f),
+            Math.round(a[2] + (b[2] - a[2]) * f),
+            Math.round(a[3] + (b[3] - a[3]) * f)
+          ];
+        }
+      }
+      return [255, 59, 48];
     };
 
-    const channelDefs = [
-      { id: "CH1", hex: "#2D8CFF", yFrac: 0.19, baseAmpD: 24, baseAmpM: 16, k: 0.0115, omega: 1.55, wn: 8.5, zeta: 0.22, kind: "actuator", gain: 1.1 },
-      { id: "CH2", hex: "#F5C400", yFrac: 0.41, baseAmpD: 26, baseAmpM: 17, k: 0.0098, omega: 1.9, wn: 10.2, zeta: 0.20, kind: "pid", gain: 1.25 },
-      { id: "CH3", hex: "#22D36B", yFrac: 0.64, baseAmpD: 22, baseAmpM: 15, k: 0.0128, omega: 1.35, wn: 9.0, zeta: 0.25, kind: "encoder", gain: 1.0 },
-      { id: "CH4", hex: "#FF3B30", yFrac: 0.84, baseAmpD: 15, baseAmpM: 11, k: 0.0175, omega: 2.35, wn: 12.6, zeta: 0.17, kind: "trigger", gain: 1.45 }
-    ].map((c) => ({
-      ...c,
-      rgb: hexToRgb(c.hex),
-      pos: 0,
-      vel: 0,
-      energy: 0,
-      phaseOffset: 0
-    }));
+    // Precomputed 64-entry RGB LUT for zero-alloc rendering
+    const COLOR_LUT = Array.from({ length: 65 }, (_, i) => sampleRamp(i / 64));
+
+    const getElevation = (wx, wz, t) => {
+      const h1 = Math.sin(wx * 0.21 + wz * 0.14) * 1.35;
+      const h2 = Math.cos(wx * 0.13 - wz * 0.24 + t * 0.22) * 0.95;
+      const h3 = Math.sin(wx * 0.34 - wz * 0.28 + t * 0.16) * 0.42;
+      const h4 = Math.cos(Math.hypot(wx * 0.11, ((wz % 42) + 42) % 42 * 0.09) - t * 0.18) * 0.48;
+      return h1 + h2 + h3 + h4;
+    };
+
+    const smoothstep = (edge0, edge1, x) => {
+      const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0 || 1)));
+      return t * t * (3 - 2 * t);
+    };
 
     let width = 0;
     let height = 0;
     let dpr = 1;
     let isMobile = false;
+    let cols = 42;
+    let rows = 30;
+    const stepX = 1.15;
+    const stepZ = 1.25;
+    const zNear = 3.2;
+
+    let bufSX = new Float32Array(0);
+    let bufSY = new Float32Array(0);
+    let bufDepth = new Float32Array(0);
+    let bufHNorm = new Float32Array(0);
+    let bufScan = new Float32Array(0);
+    let bufCursor = new Float32Array(0);
+    let bufFade = new Float32Array(0);
+
     let frames = 0;
     let simTime = 0;
     let lastTime = performance.now();
     let lastScrollY = window.scrollY || 0;
+    let lastAutoScan = -3.0;
+    let lastScrollScan = -10;
 
-    let pointerX = -9999;
-    let pointerY = -9999;
-    let smoothPX = -9999;
-    let smoothPY = -9999;
-    let pointerSpeed = 0;
+    let smoothYaw = 0;
+    let smoothPitch = 0.22;
+    let pointerNX = 0;
+    let pointerNY = 0.55;
     let pointerActive = false;
+    let probeWX = 0;
+    let probeWZ = 14;
 
-    const impulses = [];
-    const flashes = [];
+    const scans = [];
 
     const resize = () => {
       width = Math.max(window.innerWidth, 320);
       height = Math.max(window.innerHeight, 360);
       isMobile = width < 768;
+      cols = isMobile ? 24 : 42;
+      rows = isMobile ? 24 : 30;
+      const count = cols * rows;
+      bufSX = new Float32Array(count);
+      bufSY = new Float32Array(count);
+      bufDepth = new Float32Array(count);
+      bufHNorm = new Float32Array(count);
+      bufScan = new Float32Array(count);
+      bufCursor = new Float32Array(count);
+      bufFade = new Float32Array(count);
+
       dpr = Math.min(window.devicePixelRatio || 1, 1.75);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
@@ -76,131 +120,9 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
-    const spawnImpulse = (originX, strength, dirMode = 0) => {
-      const clamped = Math.max(-1.6, Math.min(1.6, strength));
-      if (Math.abs(clamped) < 0.06) return;
-      if (dirMode === 0) {
-        if (impulses.length >= 14) impulses.shift();
-        impulses.push({ x: originX, vx: 520, amp: clamped, age: 0, life: 2.35 });
-        if (impulses.length >= 14) impulses.shift();
-        impulses.push({ x: originX, vx: -520, amp: clamped, age: 0, life: 2.35 });
-      } else {
-        if (impulses.length >= 14) impulses.shift();
-        impulses.push({ x: originX, vx: dirMode * 460, amp: clamped, age: 0, life: 2.35 });
-      }
-    };
-
-    const sampleChannelY = (ch, x, phaseShift, activeProbeX, probeActive, probeSpeedBoost) => {
-      const baseY = ch.yFrac * height;
-      const baseAmp = isMobile ? ch.baseAmpM : ch.baseAmpD;
-      const phase = x * ch.k - simTime * ch.omega + phaseShift;
-
-      let carrier = 0;
-      if (ch.kind === "actuator") {
-        carrier = Math.sin(phase) + 0.34 * Math.sin(2.25 * x * ch.k - 1.45 * simTime * ch.omega + phaseShift);
-      } else if (ch.kind === "pid") {
-        const cycle = ((x * 0.0024 - simTime * 0.16 + phaseShift * 0.08) % 1 + 1) % 1;
-        const ring = cycle < 0.65 ? Math.exp(-3.2 * (cycle * 2.2)) * Math.cos(16 * (cycle * 2.2)) * 0.85 : 0;
-        carrier = Math.sin(phase) * 0.62 + ring;
-      } else if (ch.kind === "encoder") {
-        carrier = Math.sin(phase) + 0.28 * Math.sin(3 * x * ch.k - 2.1 * simTime * ch.omega + phaseShift);
-      } else {
-        carrier = Math.sin(phase) * 0.55 + 0.4 * Math.sin(2.6 * phase);
-      }
-
-      // Strong cursor / scan-probe Gaussian amplification + FM pull
-      let localScale = 1;
-      let fmPull = 0;
-      if (probeActive) {
-        const dx = x - activeProbeX;
-        const gauss = Math.exp(-(dx * dx) / (2 * 115 * 115));
-        const yProx =
-          finePointer && pointerActive
-            ? Math.max(0.35, 1 - Math.abs(smoothPY - baseY) / (height * 0.48))
-            : 0.65;
-        localScale += gauss * (0.95 + Math.min(0.45, probeSpeedBoost * 0.35)) * yProx;
-        fmPull = Math.sin(dx * 0.055 - simTime * 7.5) * gauss * (isMobile ? 9 : 18) * yProx;
-      }
-
-      // Travelling PID step-impulse wave packets
-      let impulseY = 0;
-      for (let i = 0; i < impulses.length; i++) {
-        const imp = impulses[i];
-        const dx = x - imp.x;
-        const spread = 56 + imp.age * 38;
-        const env = Math.exp(-(dx * dx) / (2 * spread * spread));
-        if (env > 0.008) {
-          const decay = Math.exp(-imp.age * 1.45);
-          const u = Math.max(0, 1 - Math.abs(dx) / (spread * 2.4)) * 2.2 + imp.age * 1.8;
-          const ring = Math.exp(-1.1 * imp.age) * Math.cos(14 * (dx * 0.025) - simTime * 9);
-          impulseY += imp.amp * ch.gain * env * decay * ring * (isMobile ? 22 : 34) + (imp.amp * env * decay * Math.sin(u * 4) * 6);
-        }
-      }
-
-      const y = baseY + carrier * baseAmp * localScale + ch.pos + fmPull + impulseY;
-      return y;
-    };
-
-    const drawGraticule = (scrollY) => {
-      const pitch = isMobile ? 64 : 84;
-      const offY = -((scrollY * 0.06) % pitch);
-
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.052)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let x = 0; x <= width; x += pitch) {
-        const px = Math.round(x) + 0.5;
-        ctx.moveTo(px, 0);
-        ctx.lineTo(px, height);
-      }
-      for (let y = offY; y <= height + pitch; y += pitch) {
-        const py = Math.round(y) + 0.5;
-        ctx.moveTo(0, py);
-        ctx.lineTo(width, py);
-      }
-      ctx.stroke();
-
-      // Authentic 5-subdivision crosshair ticks along center X & center Y axes
-      const cx = Math.round(width / 2) + 0.5;
-      const cy = Math.round(height / 2) + 0.5;
-      const sub = pitch / 5;
-
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.13)";
-      ctx.beginPath();
-      ctx.moveTo(cx, 0);
-      ctx.lineTo(cx, height);
-      ctx.moveTo(0, cy);
-      ctx.lineTo(width, cy);
-      for (let x = 0; x <= width; x += sub) {
-        ctx.moveTo(x, cy - 3);
-        ctx.lineTo(x, cy + 3);
-      }
-      for (let y = 0; y <= height; y += sub) {
-        ctx.moveTo(cx - 3, y);
-        ctx.lineTo(cx + 3, y);
-      }
-      ctx.stroke();
-
-      // Channel trigger markers along left bezel
-      for (let i = 0; i < channelDefs.length; i++) {
-        const ch = channelDefs[i];
-        const y = Math.round(ch.yFrac * height);
-        ctx.fillStyle = `rgba(${ch.rgb[0]}, ${ch.rgb[1]}, ${ch.rgb[2]}, 0.58)`;
-        if (isMobile) {
-          ctx.fillRect(0, y - 1, 5, 2);
-        } else {
-          ctx.beginPath();
-          ctx.moveTo(0, y - 4.5);
-          ctx.lineTo(7, y);
-          ctx.lineTo(0, y + 4.5);
-          ctx.closePath();
-          ctx.fill();
-
-          ctx.font = '500 9.5px "JetBrains Mono", monospace';
-          ctx.textBaseline = "middle";
-          ctx.fillText(ch.id, 11, y);
-        }
-      }
+    const spawnScan = (wx, wz) => {
+      if (scans.length >= 4) scans.shift();
+      scans.push({ wx, wz, age: 0, life: 3.2, maxR: 36 });
     };
 
     const renderFrame = (dtSec) => {
@@ -208,170 +130,226 @@
       const scrollY = window.scrollY || 0;
       const scrollDelta = scrollY - lastScrollY;
       lastScrollY = scrollY;
+      const docMax = Math.max(1, document.documentElement.scrollHeight - height);
+      const scrollProgress = Math.max(0, Math.min(1, scrollY / docMax));
 
       if (!isReducedMotion && dtSec > 0) {
         simTime += dtSec;
 
-        // Smooth pointer tracking
-        if (pointerActive) {
-          if (smoothPX < -500) {
-            smoothPX = pointerX;
-            smoothPY = pointerY;
-          } else {
-            const dx = pointerX - smoothPX;
-            smoothPX += dx * Math.min(1, dtSec * 14);
-            smoothPY += (pointerY - smoothPY) * Math.min(1, dtSec * 14);
-            const instSpeed = Math.abs(dx) / Math.max(dtSec, 0.016);
-            pointerSpeed += (Math.min(1.5, instSpeed / 900) - pointerSpeed) * Math.min(1, dtSec * 8);
-          }
-        } else {
-          pointerSpeed *= Math.max(0, 1 - dtSec * 4);
+        // Periodic automatic 3D LiDAR laser sweep every 4.2s
+        const zTravelNow = scrollY * 0.014 + simTime * 0.55;
+        if (simTime - lastAutoScan >= 4.2) {
+          lastAutoScan = simTime;
+          spawnScan(0, zTravelNow + 14);
         }
 
-        // Scroll-triggered signed PID step-impulses
-        if (Math.abs(scrollDelta) > 0.8) {
-          const impulseNorm = Math.max(-1.35, Math.min(1.35, scrollDelta / 58));
-          for (let i = 0; i < channelDefs.length; i++) {
-            const ch = channelDefs[i];
-            const kick = Math.max(-260, Math.min(260, scrollDelta * (2.6 * ch.gain)));
-            ch.vel = Math.max(-340, Math.min(340, ch.vel + kick));
-            ch.energy = Math.min(1, ch.energy + Math.abs(impulseNorm) * 0.42);
-          }
-          if (Math.abs(scrollDelta) > 6) {
-            spawnImpulse(width * (scrollDelta > 0 ? 0.14 : 0.86), impulseNorm, scrollDelta > 0 ? 1 : -1);
-          }
+        // Scroll-surge triggered scan ring (throttled)
+        if (Math.abs(scrollDelta) > 16 && simTime - lastScrollScan >= 0.65) {
+          lastScrollScan = simTime;
+          spawnScan(0, zTravelNow + 16);
         }
 
-        // Step 2nd-order underdamped PID oscillator per channel
-        for (let i = 0; i < channelDefs.length; i++) {
-          const ch = channelDefs[i];
-          const acc = -ch.wn * ch.wn * ch.pos - 2 * ch.zeta * ch.wn * ch.vel;
-          ch.vel = Math.max(-340, Math.min(340, ch.vel + acc * dtSec));
-          ch.pos = Math.max(-92, Math.min(92, ch.pos + ch.vel * dtSec));
-          ch.energy = Math.max(0, ch.energy - dtSec * 0.85);
-          if (Math.abs(ch.pos) > 2) {
-            ch.energy = Math.min(1, Math.max(ch.energy, Math.min(1, Math.abs(ch.pos) / 48)));
-          }
+        for (let i = scans.length - 1; i >= 0; i--) {
+          scans[i].age += dtSec;
+          if (scans[i].age >= scans[i].life) scans.splice(i, 1);
         }
+      }
 
-        // Update travelling PID impulse wave-packets
-        for (let i = impulses.length - 1; i >= 0; i--) {
-          const imp = impulses[i];
-          imp.age += dtSec;
-          imp.x += imp.vx * dtSec;
-          if (imp.age >= imp.life || imp.x < -300 || imp.x > width + 300) {
-            impulses.splice(i, 1);
+      const zTravel = scrollY * 0.014 + (isReducedMotion ? 0 : simTime * 0.55);
+      const rowOffset = ((zTravel % stepZ) + stepZ) % stepZ;
+      const baseRowIdx = Math.floor(zTravel / stepZ);
+      const zFar = zNear + (rows - 1) * stepZ;
+
+      const targetYaw = finePointer && pointerActive && !isReducedMotion ? pointerNX * 0.14 : 0;
+      const targetPitch = (isMobile ? 0.21 : 0.23) + scrollProgress * 0.14;
+      const lerpF = dtSec > 0 ? Math.min(1, dtSec * 4.5) : 1;
+      smoothYaw += (targetYaw - smoothYaw) * lerpF;
+      smoothPitch += (targetPitch - smoothPitch) * lerpF;
+
+      // Update smoothed cursor probe in world terrain space
+      const targetProbeWX = pointerNX * ((cols - 1) * stepX * 0.44);
+      const targetProbeWZ = zTravel + zNear + (1 - Math.max(0.1, Math.min(0.95, pointerNY))) * (zFar - zNear) * 0.78;
+      probeWX += (targetProbeWX - probeWX) * lerpF;
+      probeWZ += (targetProbeWZ - probeWZ) * lerpF;
+
+      const cosY = Math.cos(smoothYaw);
+      const sinY = Math.sin(smoothYaw);
+      const cosP = Math.cos(smoothPitch);
+      const sinP = Math.sin(smoothPitch);
+
+      const camY = isMobile ? 5.6 : 5.4;
+      const focal = isMobile ? width * 1.12 : Math.min(width, height) * 1.08;
+      const horizonY = height * (isMobile ? 0.34 : 0.31);
+      const halfSpanX = ((cols - 1) * stepX) * 0.5;
+      const worldTime = isReducedMotion ? 0 : simTime;
+
+      // Pre-compute projected vertex buffers
+      for (let row = 0; row < rows; row++) {
+        const wzRel = zNear + row * stepZ - rowOffset;
+        const wz = (baseRowIdx + row) * stepZ + zNear;
+        const fadeFar = 1 - smoothstep(zFar * 0.56, zFar * 0.98, wzRel);
+        const fadeNear = smoothstep(zNear * 0.65, zNear * 1.65, wzRel);
+        const fade = fadeFar * fadeNear;
+
+        for (let col = 0; col < cols; col++) {
+          const idx = row * cols + col;
+          const wx = col * stepX - halfSpanX;
+          let h = getElevation(wx, wz, worldTime);
+
+          // Expanding 3D LiDAR scan rings
+          let scanHit = 0;
+          for (let s = 0; s < scans.length; s++) {
+            const sc = scans[s];
+            const ringR = (sc.age / sc.life) * sc.maxR;
+            const d = Math.hypot(wx - sc.wx, wz - sc.wz);
+            const band = Math.abs(d - ringR);
+            if (band < 2.1) {
+              const lifeFade = 1 - sc.age / sc.life;
+              const hit = (1 - band / 2.1) * lifeFade;
+              if (hit > scanHit) scanHit = hit;
+            }
           }
-        }
 
-        // Update click/tap trigger flash hairlines
-        for (let i = flashes.length - 1; i >= 0; i--) {
-          flashes[i].age += dtSec;
-          if (flashes[i].age >= flashes[i].life) flashes.splice(i, 1);
+          // Interactive desktop cursor Gaussian 3D terrain uplift
+          let cursorHit = 0;
+          if (finePointer && pointerActive && !isReducedMotion) {
+            const cdx = wx - probeWX;
+            const cdz = wz - probeWZ;
+            const cDistSq = cdx * cdx + cdz * cdz;
+            if (cDistSq < 5.8 * 5.8) {
+              const gauss = Math.exp(-cDistSq / (2 * 2.5 * 2.5));
+              h += 0.85 * gauss;
+              cursorHit = gauss;
+            }
+          }
+
+          const dy = camY - h;
+          const rx = wx * cosY - wzRel * sinY;
+          const rz1 = wx * sinY + wzRel * cosY;
+          const ry = dy * cosP - rz1 * sinP;
+          const pz = dy * sinP + rz1 * cosP;
+
+          if (pz <= 0.4) {
+            bufDepth[idx] = -1;
+            continue;
+          }
+
+          bufSX[idx] = width * 0.5 + (rx / pz) * focal;
+          bufSY[idx] = horizonY + (ry / pz) * focal;
+          bufDepth[idx] = pz;
+          bufHNorm[idx] = Math.max(0, Math.min(1, (h + 2.8) / 5.6));
+          bufScan[idx] = scanHit;
+          bufCursor[idx] = cursorHit;
+          bufFade[idx] = fade;
         }
       }
 
       ctx.clearRect(0, 0, width, height);
-      drawGraticule(scrollY);
 
-      // Active probe coordinate: desktop cursor OR smooth autonomous scan sweep on mobile
-      let probeActive = false;
-      let activeProbeX = -9999;
-      if (!isReducedMotion) {
-        if (finePointer && pointerActive && smoothPX >= 0 && smoothPX <= width) {
-          probeActive = true;
-          activeProbeX = smoothPX;
-        } else if (isMobile || !finePointer) {
-          probeActive = true;
-          const sweepFrac = (simTime % 6.5) / 6.5;
-          activeProbeX = sweepFrac * width;
-        }
-      }
+      // Subtle atmospheric horizon glow behind the ridge skyline
+      const skyGrad = ctx.createRadialGradient(
+        width * 0.5, horizonY + height * 0.08, 20,
+        width * 0.5, horizonY + height * 0.14, width * 0.65
+      );
+      skyGrad.addColorStop(0, "rgba(45, 140, 255, 0.075)");
+      skyGrad.addColorStop(0.55, "rgba(34, 211, 107, 0.025)");
+      skyGrad.addColorStop(1, "rgba(5, 6, 8, 0)");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, width, height);
 
-      // Vertical dashed measurement cursor line
-      if (probeActive) {
-        ctx.save();
-        ctx.setLineDash([4, 6]);
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        const px = Math.round(activeProbeX) + 0.5;
-        ctx.moveTo(px, 0);
-        ctx.lineTo(px, height);
-        ctx.stroke();
-        ctx.restore();
-      }
+      // Pass 1: Back-to-front topographic contour wireframe ribbons
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
 
-      // Click / tap trigger flash hairlines
-      for (let i = 0; i < flashes.length; i++) {
-        const fl = flashes[i];
-        const t = fl.age / fl.life;
-        const alpha = (1 - t) * 0.38;
-        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(fl.x, 0);
-        ctx.lineTo(fl.x, height);
-        ctx.stroke();
-      }
+      // Horizontal ridge contours
+      for (let row = rows - 1; row >= 0; row--) {
+        for (let col = 0; col < cols - 1; col++) {
+          const i0 = row * cols + col;
+          const i1 = i0 + 1;
+          if (bufDepth[i0] <= 0 || bufDepth[i1] <= 0) continue;
+          const fade = (bufFade[i0] + bufFade[i1]) * 0.5;
+          if (fade < 0.02) continue;
 
-      const stepX = 4;
+          const hNorm = (bufHNorm[i0] + bufHNorm[i1]) * 0.5;
+          const energy = Math.max(
+            (bufScan[i0] + bufScan[i1]) * 0.5,
+            (bufCursor[i0] + bufCursor[i1]) * 0.5
+          );
+          const rgb = COLOR_LUT[Math.round(hNorm * 64)];
+          const alpha = Math.min(0.9, fade * (0.15 + hNorm * 0.15 + energy * 0.62));
 
-      // 3-layer phosphor beam rendering per channel
-      for (let c = 0; c < channelDefs.length; c++) {
-        const ch = channelDefs[c];
-        const cursorEnergy = probeActive && finePointer && pointerActive
-          ? Math.max(0, 1 - Math.abs(smoothPY - ch.yFrac * height) / (height * 0.36)) * 0.45
-          : 0;
-        const beamEnergy = Math.min(1, ch.energy + cursorEnergy + (impulses.length ? 0.18 : 0));
-
-        // Pass 1: Persistence afterglow ghost trace (phase-lagged)
-        ctx.beginPath();
-        for (let x = 0; x <= width; x += stepX) {
-          const y = sampleChannelY(ch, x, -0.55, activeProbeX, probeActive, pointerSpeed);
-          if (x === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.strokeStyle = `rgba(${ch.rgb[0]}, ${ch.rgb[1]}, ${ch.rgb[2]}, 0.24)`;
-        ctx.lineWidth = 1.15;
-        ctx.lineJoin = "round";
-        ctx.stroke();
-
-        // Pass 2: Primary phosphor glow halo pass
-        ctx.beginPath();
-        for (let x = 0; x <= width; x += stepX) {
-          const y = sampleChannelY(ch, x, 0, activeProbeX, probeActive, pointerSpeed);
-          if (x === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.strokeStyle = `rgba(${ch.rgb[0]}, ${ch.rgb[1]}, ${ch.rgb[2]}, ${(0.16 + beamEnergy * 0.20).toFixed(3)})`;
-        ctx.lineWidth = isMobile ? 4.8 : 6.0;
-        ctx.lineJoin = "round";
-        ctx.stroke();
-
-        // Pass 3: Razor-sharp core phosphor beam
-        ctx.strokeStyle = `rgba(${ch.rgb[0]}, ${ch.rgb[1]}, ${ch.rgb[2]}, ${(0.68 + beamEnergy * 0.26).toFixed(3)})`;
-        ctx.lineWidth = isMobile ? 1.65 : 2.0;
-        ctx.stroke();
-
-        // Glowing sample intersection dot + concentric reticle ring at probe X
-        if (probeActive) {
-          const iy = sampleChannelY(ch, activeProbeX, 0, activeProbeX, probeActive, pointerSpeed);
           ctx.beginPath();
-          ctx.arc(activeProbeX, iy, isMobile ? 7.5 : 9.5, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(${ch.rgb[0]}, ${ch.rgb[1]}, ${ch.rgb[2]}, 0.52)`;
-          ctx.lineWidth = 1.15;
+          ctx.moveTo(bufSX[i0], bufSY[i0]);
+          ctx.lineTo(bufSX[i1], bufSY[i1]);
+          ctx.strokeStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = energy > 0.12 ? 1.55 : 0.95;
           ctx.stroke();
+        }
+      }
+
+      // Subtle longitudinal grid lines (every 2nd column on desktop)
+      const colStep = isMobile ? 2 : 2;
+      for (let col = 0; col < cols; col += colStep) {
+        for (let row = rows - 1; row > 0; row--) {
+          const i0 = row * cols + col;
+          const i1 = (row - 1) * cols + col;
+          if (bufDepth[i0] <= 0 || bufDepth[i1] <= 0) continue;
+          const fade = (bufFade[i0] + bufFade[i1]) * 0.5;
+          if (fade < 0.03) continue;
+
+          const hNorm = (bufHNorm[i0] + bufHNorm[i1]) * 0.5;
+          const energy = Math.max(
+            (bufScan[i0] + bufScan[i1]) * 0.5,
+            (bufCursor[i0] + bufCursor[i1]) * 0.5
+          );
+          const rgb = COLOR_LUT[Math.round(hNorm * 64)];
+          const alpha = Math.min(0.75, fade * (0.075 + hNorm * 0.075 + energy * 0.45));
 
           ctx.beginPath();
-          ctx.arc(activeProbeX, iy, isMobile ? 3.2 : 3.8, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(${ch.rgb[0]}, ${ch.rgb[1]}, ${ch.rgb[2]}, 0.96)`;
+          ctx.moveTo(bufSX[i0], bufSY[i0]);
+          ctx.lineTo(bufSX[i1], bufSY[i1]);
+          ctx.strokeStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = energy > 0.16 ? 1.25 : 0.75;
+          ctx.stroke();
+        }
+      }
+
+      // Pass 2: 3D LiDAR point-cloud returns
+      for (let row = rows - 1; row >= 0; row--) {
+        for (let col = 0; col < cols; col++) {
+          const idx = row * cols + col;
+          const pz = bufDepth[idx];
+          if (pz <= 0) continue;
+          const fade = bufFade[idx];
+          if (fade < 0.04) continue;
+          const sx = bufSX[idx];
+          const sy = bufSY[idx];
+          if (sx < -16 || sx > width + 16 || sy < -16 || sy > height + 16) continue;
+
+          const hNorm = bufHNorm[idx];
+          const energy = Math.max(bufScan[idx], bufCursor[idx]);
+          const rgb = COLOR_LUT[Math.round(hNorm * 64)];
+          const baseR = Math.max(0.95, Math.min(2.35, (focal / pz) * 0.022));
+          const r = baseR + energy * 1.1;
+          const alpha = Math.min(0.96, fade * (0.32 + hNorm * 0.34 + energy * 0.56));
+
+          if (energy > 0.08) {
+            ctx.beginPath();
+            ctx.arc(sx, sy, r * 2.35, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${(alpha * 0.22).toFixed(3)})`;
+            ctx.fill();
+          }
+
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha.toFixed(3)})`;
           ctx.fill();
         }
       }
     };
 
     resize();
+    spawnScan(0, 14);
     renderFrame(0);
 
     let resizeTimer = null;
@@ -388,8 +366,8 @@
         window.addEventListener(
           "pointermove",
           (e) => {
-            pointerX = e.clientX;
-            pointerY = e.clientY;
+            pointerNX = (e.clientX / Math.max(width, 1)) * 2 - 1;
+            pointerNY = e.clientY / Math.max(height, 1);
             pointerActive = true;
           },
           { passive: true }
@@ -402,26 +380,24 @@
       window.addEventListener(
         "pointerdown",
         (e) => {
-          const x = typeof e.clientX === "number" ? e.clientX : width * 0.5;
-          flashes.push({ x, age: 0, life: 0.42 });
-          if (flashes.length > 5) flashes.shift();
-          spawnImpulse(x, 1.35, 0);
-          for (let i = 0; i < channelDefs.length; i++) {
-            const ch = channelDefs[i];
-            ch.vel = Math.max(-340, Math.min(340, ch.vel + (i % 2 === 0 ? 1 : -1) * (165 * ch.gain)));
-            ch.energy = 1;
-          }
+          const zTravelNow = (window.scrollY || 0) * 0.014 + simTime * 0.55;
+          const nx = typeof e.clientX === "number" ? (e.clientX / Math.max(width, 1)) * 2 - 1 : 0;
+          const ny = typeof e.clientY === "number" ? e.clientY / Math.max(height, 1) : 0.55;
+          const wx = nx * ((cols - 1) * stepX * 0.44);
+          const wz = zTravelNow + zNear + (1 - Math.max(0.1, Math.min(0.95, ny))) * ((rows - 1) * stepZ) * 0.78;
+          spawnScan(wx, wz);
         },
         { passive: true }
       );
     }
 
-    window.__BG_OSCILLOSCOPE__ = {
+    window.__BG_LIDAR__ = {
       getStats: () => ({
-        mode: "oscilloscope",
-        channels: 4,
+        mode: "lidar",
+        cols,
+        rows,
         frames,
-        activeImpulses: impulses.length,
+        activeScans: scans.length,
         width,
         height
       })
@@ -452,7 +428,7 @@
   };
 
   const setStaticFinishedState = () => {
-    initBackgroundOscilloscope(true, null);
+    initBackgroundLidar(true, null);
     document.querySelectorAll(".timeline-item").forEach((item) => {
       item.classList.add("is-active");
     });
@@ -682,8 +658,8 @@
       Lenis: typeof LenisLib === "function"
     };
 
-    // Start bold live 4-channel Tektronix oscilloscope background
-    initBackgroundOscilloscope(false, gsapLib);
+    // Start live 3D LiDAR topographic terrain & point-cloud background
+    initBackgroundLidar(false, gsapLib);
 
     // ----------------------------------------------------------------------
     // 0. Lenis Smooth Scroll synced to GSAP Ticker & ScrollTrigger

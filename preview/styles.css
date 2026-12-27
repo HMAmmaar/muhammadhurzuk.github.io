@@ -597,19 +597,35 @@ button:hover .arrow-shift {
   transform: scale(1.06);
   will-change: transform, opacity;
   background-color: transparent;
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.015) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.015) 1px, transparent 1px),
-    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
-  background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
 }
 
 .hero-backdrop::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse 80% 74% at 50% 48%, transparent 42%, rgba(5, 6, 8, 0.42) 100%);
+  background: radial-gradient(ellipse 82% 76% at 50% 48%, transparent 45%, rgba(5, 6, 8, 0.45) 100%);
+}
+
+/* Feather-edged readability scrim behind hero & section typography */
+.hero-primary,
+.section-header {
+  position: relative;
+  isolation: isolate;
+}
+
+.hero-primary::before,
+.section-header::before {
+  content: "";
+  position: absolute;
+  inset: -24px -32px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 72% 76% at 45% 50%,
+    rgba(5, 6, 8, 0.80) 0%,
+    rgba(5, 6, 8, 0.48) 54%,
+    transparent 100%
+  );
 }
 
 /* Bold Oscilloscope Text Legibility Guard */
@@ -698,7 +714,7 @@ button:hover .arrow-shift {
   max-width: 56ch;
   font-size: var(--text-lg);
   font-weight: 300;
-  color: var(--text-secondary);
+  color: #AAB3C0;
   line-height: 1.65;
   margin-bottom: var(--space-6);
 }
@@ -831,7 +847,7 @@ button:hover .arrow-shift {
 .section-intro {
   max-width: 44ch;
   font-size: var(--text-base);
-  color: var(--text-secondary);
+  color: #AAB3C0;
   line-height: 1.65;
 }
 
