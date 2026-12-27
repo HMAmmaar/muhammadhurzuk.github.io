@@ -204,7 +204,7 @@ const REPOSITORY_INDEX = [
     url: "https://github.com/HMAmmaar/burrowing-robot-cad",
     media: {
       type: "video",
-      src: "assets/burrower-v6-1-working.webm",
+      src: "assets/burrower-v6-1-working.webm?v=18",
       poster: "assets/burrower-v6-1-cad.png"
     }
   },
