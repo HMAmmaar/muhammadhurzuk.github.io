@@ -1,48 +1,42 @@
 /* ==========================================================================
-   DESIGN TOKENS: Matte Benchtop Electronics & Tektronix PCB Instrument
-   Muhammad Hurzuk Engineering Portfolio (2026)
+   DESIGN TOKENS: Obsidian Documentary — Muhammad Hurzuk Portfolio (2026)
+   Source: Stitch Design System Specification
    ========================================================================== */
 
 :root {
-  /* Core Matte Benchtop Surfaces */
-  --bg-canvas: #050608;
-  --bg-surface: #0B0E13;
-  --bg-surface-elevated: #11161F;
-  --bg-surface-hover: rgba(255, 255, 255, 0.032);
-  --bg-glass: rgba(5, 6, 8, 0.84);
+  /* Obsidian Surfaces & Tiers */
+  --bg-canvas: #07080A;
+  --bg-surface: #11151B;
+  --bg-surface-hover: #161B23;
+  --bg-glass: rgba(7, 8, 10, 0.84);
 
-  /* Ink & Silkscreen Colors */
+  /* Ink & Typography Colors */
   --text-primary: #EAECEF;
-  --text-secondary: #838C9A;
-  --text-muted: #566070;
+  --text-secondary: #7B8491;
+  --text-muted: #5A626E;
+  --on-surface-variant: #8D9199;
+  --secondary: #C3C6CF;
 
-  /* Crisp 1px Hairline Borders */
-  --border-hairline: rgba(255, 255, 255, 0.09);
+  /* 1px Architectural Hairlines */
+  --border-hairline: rgba(255, 255, 255, 0.10);
+  --border-subtle: rgba(255, 255, 255, 0.06);
   --border-strong: rgba(255, 255, 255, 0.22);
-  --border-subtle: rgba(255, 255, 255, 0.055);
+  --outline-solid: #2D3137;
+  --outline-variant: #181C22;
 
-  /* 4-Channel Oscilloscope / PCB Trace Palette */
-  --trace-blue: #2D8CFF;
-  --trace-blue-soft: rgba(45, 140, 255, 0.12);
-  --trace-blue-border: rgba(45, 140, 255, 0.42);
+  /* Single Focal Accent — Warm Amber */
+  --accent-amber: #E8A85A;
+  --accent-amber-ink: #07080A;
+  --accent-amber-soft: rgba(232, 168, 90, 0.12);
+  --accent-amber-border: rgba(232, 168, 90, 0.42);
+  --primary-container: #472A00;
+  --on-primary-container: #FFDDB9;
 
-  --trace-yellow: #F5C400;
-  --trace-yellow-soft: rgba(245, 196, 0, 0.12);
-  --trace-yellow-border: rgba(245, 196, 0, 0.42);
-
-  --trace-green: #22D36B;
-  --trace-green-soft: rgba(34, 211, 107, 0.12);
-  --trace-green-border: rgba(34, 211, 107, 0.42);
-
-  --trace-red: #FF3B30;
-  --trace-red-soft: rgba(255, 59, 48, 0.12);
-  --trace-red-border: rgba(255, 59, 48, 0.42);
-
-  /* Compatibility Primary Accent Alias (CH2 Yellow) */
-  --accent-amber: #F5C400;
-  --accent-amber-soft: rgba(245, 196, 0, 0.12);
-  --accent-amber-border: rgba(245, 196, 0, 0.42);
-  --accent-amber-ink: #050608;
+  /* Semantic Status Tokens */
+  --success: #4ADE80;
+  --on-success: #052E16;
+  --error: #FF5449;
+  --on-error: #410002;
 
   /* Font Families */
   --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
@@ -50,49 +44,51 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Type Scale */
-  --text-xs: 0.6875rem;    /* 11px: pill badges, channel labels */
-  --text-sm: 0.8125rem;    /* 13px: specs, table cells */
-  --text-base: 0.96875rem; /* 15.5px: body copy */
-  --text-lg: 1.125rem;     /* 18px: lead copy */
-  --text-xl: 1.5rem;       /* 24px: card serif titles */
-  --text-2xl: clamp(2rem, 3.6vw, 3.25rem);
-  --text-hero: clamp(3.15rem, 7.6vw, 6.75rem);
+  --text-xs: 0.75rem;      /* 12px: mono pills, labels */
+  --text-sm: 0.8125rem;    /* 13px: specs, tables, mono-md */
+  --text-base: 0.9375rem;  /* 15px: body-md */
+  --text-lg: 1.0625rem;    /* 17px: body-lg */
+  --text-xl: 1.5rem;       /* 24px: headline-md */
+  --text-2xl: clamp(2rem, 3.6vw, 3rem);         /* display-md */
+  --text-hero: clamp(3.1rem, 7.6vw, 6.8rem);    /* hero display */
 
-  /* Spacing Scale (8px base) */
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.5rem;
-  --space-6: 2rem;
-  --space-8: 3rem;
-  --space-10: 4rem;
-  --space-12: 6rem;
-  --space-16: 8.5rem;
+  /* Spacing Rhythm (4px / 8px base) */
+  --gutter-xs: 0.25rem;  /* 4px */
+  --gutter-sm: 0.5rem;   /* 8px */
+  --gutter-md: 1rem;     /* 16px */
+  --gutter-lg: 1.5rem;   /* 24px */
+  --gutter-xl: 2rem;     /* 32px */
+  --section-sm: 4rem;    /* 64px */
+  --section-lg: 6rem;    /* 96px */
+  --page-margin: 1.5rem; /* 24px */
 
   /* Layout */
   --container-max: 1360px;
-  --gutter: clamp(1.25rem, 3.5vw, 3rem);
+  --gutter: clamp(1.5rem, 3.5vw, 3rem);
   --nav-height: 68px;
 
-  /* Crisp Hardware Radii */
+  /* Crisp Technical Radii */
+  --radius-none: 0px;
   --radius-xs: 2px;
-  --radius-sm: 3px;
-  --radius-md: 5px;
-  --radius-pill: 999px;
+  --radius-sm: 4px;
+  --radius-default: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
 
-  /* Motion Curves */
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out-sine: cubic-bezier(0.37, 0, 0.63, 1);
-  --dur-fast: 180ms;
-  --dur-med: 340ms;
-  --dur-slow: 680ms;
+  /* Motion Timing Curves */
+  --ease-state: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-hero: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --ease-magnetic: cubic-bezier(0.25, 1, 0.5, 1);
+  --dur-fast: 150ms;
+  --dur-surface: 450ms;
+  --dur-hero: 750ms;
 
-  /* Elevation / Layers */
+  /* Layering */
   --z-base: 1;
   --z-sticky: 30;
   --z-nav: 60;
-  --z-trail: 80;
   --z-grain: 90;
   --z-skip: 100;
 }
