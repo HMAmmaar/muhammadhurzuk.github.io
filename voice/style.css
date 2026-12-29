@@ -1782,6 +1782,114 @@ button.status-pill[aria-expanded="true"] .status-pill__chevron {
   background: var(--surface-card);
 }
 
+/* ── Google Sign-In Gate & Quota Readout ── */
+.auth-gate__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  background: var(--primary-muted);
+  border: 1px solid var(--hairline);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.auth-gate__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.btn-google {
+  width: 100%;
+  background: var(--surface-card);
+  color: var(--on-surface);
+  border: 1px solid var(--hairline-strong);
+  padding: 11px 16px;
+}
+
+.btn-google:hover:not(:disabled) {
+  background: var(--surface-elevated);
+}
+
+.btn-google svg {
+  width: 18px;
+  height: 18px;
+}
+
+.auth-gate__error {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  background: var(--recording-muted);
+  border: 1px solid var(--recording);
+  color: var(--on-recording-muted);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.auth-gate__open-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.auth-gate__open-link:hover {
+  opacity: 0.92;
+}
+
+.auth-gate__alt {
+  border: none;
+  background: transparent;
+  color: var(--on-surface-muted);
+  font-family: var(--font-body);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  align-self: center;
+  padding: 4px;
+}
+
+.auth-gate__alt:hover {
+  color: var(--on-surface);
+}
+
+.gemini-quota-line {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--on-surface-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gemini-auth-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--hairline);
+}
+
+.gemini-user-email {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
 @media (max-width: 640px) {
   .engine-control {
     width: 100%;

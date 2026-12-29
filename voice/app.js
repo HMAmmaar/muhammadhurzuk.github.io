@@ -107,6 +107,12 @@ class VoiceStudio {
     this.geminiRefDuration = 0;
     this.geminiConsentWavBlob = null;
     this.geminiConsentDuration = 0;
+    this.geminiAuthRequired = false;
+    this.geminiQuota = null;
+    this.firebaseAuth = null;
+    this.firebaseUser = null;
+    this.firebaseMod = null;
+    this.authUnsub = null;
 
     // Recording & live mic meter
     this.recordingTarget = "reference"; // "reference" | "consent"
@@ -165,6 +171,16 @@ class VoiceStudio {
       btnGeminiConnect: document.getElementById("btn-gemini-connect"),
       btnGeminiDisconnect: document.getElementById("btn-gemini-disconnect"),
       geminiConnectStatus: document.getElementById("gemini-connect-status"),
+      geminiQuotaLine: document.getElementById("gemini-quota-line"),
+      geminiAuthBar: document.getElementById("gemini-auth-bar"),
+      geminiUserEmail: document.getElementById("gemini-user-email"),
+      btnGoogleSignout: document.getElementById("btn-google-signout"),
+
+      authGateModal: document.getElementById("auth-gate-modal"),
+      authGateError: document.getElementById("auth-gate-error"),
+      btnGoogleSignin: document.getElementById("btn-google-signin"),
+      authOpenBrowser: document.getElementById("auth-open-browser"),
+      btnAuthSwitchLocal: document.getElementById("btn-auth-switch-local"),
 
       btnUseLocal: document.getElementById("btn-use-local"),
 
@@ -348,14 +364,25 @@ class VoiceStudio {
       localStorage.removeItem(GEMINI_STORAGE_KEY);
       this.geminiUrl = "";
       this.geminiInfo = null;
+      this.geminiAuthRequired = false;
       this.geminiReplicatedVoices = [];
       this.geminiPrebuiltVoices = [];
+      this.el.geminiQuotaLine.hidden = true;
+      this.el.authGateModal.hidden = true;
       this.setEngineOptionStatus("gemini", "Disconnected.", "");
       this.switchToLocal();
       this.toggleEnginePopover(false);
     });
 
+    this.el.btnGoogleSignin.addEventListener("click", () => this.signInWithGoogle());
+    this.el.btnGoogleSignout.addEventListener("click", () => this.signOutGoogle());
+    this.el.btnAuthSwitchLocal.addEventListener("click", () => {
+      this.el.authGateModal.hidden = true;
+      this.switchToLocal();
+    });
+
     this.el.btnUseLocal.addEventListener("click", () => {
+      this.el.authGateModal.hidden = true;
       this.switchToLocal();
       this.toggleEnginePopover(false);
     });
@@ -684,20 +711,33 @@ class VoiceStudio {
 
       this.geminiUrl = cleanUrl;
       this.geminiInfo = data;
+      this.geminiAuthRequired = Boolean(data.authRequired && data.firebaseConfig?.projectId);
       this.engineMode = "gemini";
       if (cleanUrl !== window.location.origin) {
         localStorage.setItem(GEMINI_STORAGE_KEY, cleanUrl);
       }
       this.el.geminiUrlInput.value = cleanUrl;
-      this.setEngineOptionStatus("gemini", "Connected · ready", "ready");
+      this.renderGeminiQuota(data.quota);
+      this.setEngineOptionStatus(
+        "gemini",
+        this.geminiAuthRequired ? "Connected · sign-in required" : "Connected · ready",
+        "ready"
+      );
       this.el.engineBanner.hidden = true;
       this.updateStatus("Gemini 3.8 Flash TTS", "ready");
       this.setEngineModeUI();
-      await this.loadGeminiVoices();
+      this.toggleEnginePopover(false);
+
+      if (this.geminiAuthRequired) {
+        await this.initFirebaseAuth(data.firebaseConfig);
+      } else {
+        this.el.authGateModal.hidden = true;
+        this.el.geminiAuthBar.hidden = true;
+        await this.loadGeminiVoices();
+      }
       this.syncGeminiReplicateButton();
       this.setBusyControls(false);
       this.syncButtons();
-      this.toggleEnginePopover(false);
       return true;
     } catch (err) {
       this.setEngineOptionStatus("gemini", `Could not connect: ${err.message}`, "error");
@@ -709,6 +749,137 @@ class VoiceStudio {
       }
       return false;
     }
+  }
+
+  renderGeminiQuota(quota) {
+    if (!quota) return;
+    this.geminiQuota = quota;
+    const charsUsed = Number(quota.charsUsed || 0).toLocaleString();
+    const charsLimit = Number(quota.charsLimit || 0).toLocaleString();
+    const reqUsed = Number(quota.requestsUsed || 0);
+    const reqLimit = Number(quota.requestsLimit || 0);
+    this.el.geminiQuotaLine.textContent = `Today: ${charsUsed} / ${charsLimit} chars · ${reqUsed} / ${reqLimit} runs`;
+    this.el.geminiQuotaLine.hidden = false;
+  }
+
+  showAuthGate(errorMessage = "", showOpenBrowser = false) {
+    this.el.authGateModal.hidden = false;
+    if (errorMessage) {
+      this.el.authGateError.textContent = errorMessage;
+      this.el.authGateError.hidden = false;
+    } else {
+      this.el.authGateError.hidden = true;
+    }
+    const standaloneUrl = new URL(window.location.href);
+    if (standaloneUrl.hostname === "127.0.0.1") standaloneUrl.hostname = "localhost";
+    this.el.authOpenBrowser.href = standaloneUrl.toString();
+    const inFrame = (() => {
+      try {
+        return window.self !== window.top;
+      } catch {
+        return true;
+      }
+    })();
+    this.el.authOpenBrowser.hidden = !(showOpenBrowser || inFrame);
+  }
+
+  async initFirebaseAuth(firebaseConfig) {
+    try {
+      if (!this.firebaseMod) {
+        const [appMod, authMod] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
+        ]);
+        this.firebaseMod = { ...appMod, ...authMod };
+      }
+      if (!this.firebaseAuth) {
+        const existing = this.firebaseMod.getApps();
+        const app = existing.length
+          ? existing[0]
+          : this.firebaseMod.initializeApp(firebaseConfig);
+        this.firebaseAuth = this.firebaseMod.getAuth(app);
+      }
+      if (this.authUnsub) this.authUnsub();
+      this.authUnsub = this.firebaseMod.onAuthStateChanged(this.firebaseAuth, async (user) => {
+        if (this.engineMode !== "gemini" || !this.geminiAuthRequired) return;
+        this.firebaseUser = user;
+        if (user) {
+          this.el.geminiUserEmail.textContent = user.email || "Signed in";
+          this.el.geminiAuthBar.hidden = false;
+          this.el.authGateModal.hidden = true;
+          this.el.authGateError.hidden = true;
+          this.setEngineOptionStatus("gemini", "Signed in · ready", "ready");
+          await this.loadGeminiVoices();
+          this.syncGeminiReplicateButton();
+          this.setBusyControls(false);
+          this.syncButtons();
+        } else {
+          this.el.geminiAuthBar.hidden = true;
+          this.geminiReplicatedVoices = [];
+          this.geminiPrebuiltVoices = [];
+          this.renderVoiceList();
+          this.showAuthGate();
+        }
+      });
+    } catch (err) {
+      this.showAuthGate(`Could not load Google Sign-In: ${err.message}`, true);
+    }
+  }
+
+  async signInWithGoogle() {
+    const standaloneUrl = new URL(window.location.href);
+    if (standaloneUrl.hostname === "127.0.0.1") {
+      standaloneUrl.hostname = "localhost";
+      window.location.replace(standaloneUrl.toString());
+      return;
+    }
+    if (!this.firebaseAuth || !this.firebaseMod) {
+      this.showAuthGate("Google Sign-In is still initializing — please try again in a moment.", false);
+      return;
+    }
+    this.el.btnGoogleSignin.disabled = true;
+    this.el.authGateError.hidden = true;
+    try {
+      const provider = new this.firebaseMod.GoogleAuthProvider();
+      await this.firebaseMod.signInWithPopup(this.firebaseAuth, provider);
+    } catch (err) {
+      const code = err?.code || "";
+      const needsBrowser =
+        code === "auth/popup-blocked" ||
+        code === "auth/popup-closed-by-user" ||
+        code === "auth/cancelled-popup-request" ||
+        code === "auth/unauthorized-domain";
+      this.showAuthGate(
+        needsBrowser
+          ? "Popup sign-in was blocked or cancelled in this view. Open Voice Studio directly in your browser to sign in."
+          : `Sign-in failed: ${err.message}`,
+        needsBrowser
+      );
+    } finally {
+      this.el.btnGoogleSignin.disabled = false;
+    }
+  }
+
+  async signOutGoogle() {
+    if (!this.firebaseAuth || !this.firebaseMod) return;
+    try {
+      await this.firebaseMod.signOut(this.firebaseAuth);
+      this.firebaseUser = null;
+      this.el.geminiAuthBar.hidden = true;
+      this.toggleEnginePopover(false);
+    } catch (err) {
+      this.setEngineOptionStatus("gemini", `Sign-out failed: ${err.message}`, "error");
+    }
+  }
+
+  async getGeminiAuthHeaders() {
+    if (!this.geminiAuthRequired) return {};
+    if (!this.firebaseUser) {
+      this.showAuthGate("Please sign in with an approved Google account.");
+      throw new Error("Sign in with Google required.");
+    }
+    const token = await this.firebaseUser.getIdToken();
+    return { Authorization: `Bearer ${token}` };
   }
 
   switchToLocal() {
@@ -1253,10 +1424,17 @@ class VoiceStudio {
   async loadGeminiVoices() {
     if (!this.geminiUrl) return;
     try {
+      const authHeaders = await this.getGeminiAuthHeaders();
       const res = await fetch(`${this.geminiUrl}/api/gemini/voices`, {
+        headers: authHeaders,
         signal: AbortSignal.timeout(15000),
       });
       const data = await res.json().catch(() => ({}));
+      if (data.quota) this.renderGeminiQuota(data.quota);
+      if (res.status === 401 || res.status === 403) {
+        this.showAuthGate(data.error || "Sign in with an approved Google account.");
+        return;
+      }
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
 
       this.geminiReplicatedVoices = Array.isArray(data.replicated) ? data.replicated : [];
@@ -1283,14 +1461,15 @@ class VoiceStudio {
     this.setCloneStatus("Verifying consent & replicating voice… (~10s)", "");
 
     try {
-      const [sourceAudioBase64, consentAudioBase64] = await Promise.all([
+      const [authHeaders, sourceAudioBase64, consentAudioBase64] = await Promise.all([
+        this.getGeminiAuthHeaders(),
         blobToBase64(this.geminiRefWavBlob),
         blobToBase64(this.geminiConsentWavBlob),
       ]);
 
       const res = await fetch(`${this.geminiUrl}/api/gemini/voices`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders },
         body: JSON.stringify({
           displayName,
           sourceAudioBase64,
@@ -1302,6 +1481,11 @@ class VoiceStudio {
       });
 
       const data = await res.json().catch(() => ({}));
+      if (data.quota) this.renderGeminiQuota(data.quota);
+      if (res.status === 401 || res.status === 403) {
+        this.showAuthGate(data.error || "Sign in with an approved Google account.");
+        throw new Error(data.error || "Unauthorized");
+      }
       if (!res.ok) {
         throw new Error(data.error || `Voice replication failed (HTTP ${res.status})`);
       }
@@ -1332,11 +1516,17 @@ class VoiceStudio {
   async deleteGeminiVoice(id) {
     if (!this.geminiUrl) return;
     try {
+      const authHeaders = await this.getGeminiAuthHeaders();
       const res = await fetch(`${this.geminiUrl}/api/gemini/voices/${encodeURIComponent(id)}`, {
         method: "DELETE",
+        headers: authHeaders,
         signal: AbortSignal.timeout(15000),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 401 || res.status === 403) {
+        this.showAuthGate(data.error || "Sign in with an approved Google account.");
+        return;
+      }
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       if (this.activeVoice === id) this.activeVoice = "";
       await this.loadGeminiVoices();
@@ -1761,10 +1951,11 @@ class VoiceStudio {
   async generateViaGemini(text) {
     this.activeAbortController = new AbortController();
     try {
+      const authHeaders = await this.getGeminiAuthHeaders();
       const style = this.el.styleInput.value.trim();
       const res = await fetch(`${this.geminiUrl}/api/gemini/generate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders },
         body: JSON.stringify({
           text,
           voice: this.activeVoice,
@@ -1774,10 +1965,18 @@ class VoiceStudio {
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
+        if (errData.quota) this.renderGeminiQuota(errData.quota);
+        if (res.status === 401 || res.status === 403) {
+          this.showAuthGate(errData.error || "Sign in with an approved Google account.");
+        }
         throw new Error(errData.error || `HTTP ${res.status}`);
       }
       const wavBlob = await res.blob();
       await this.loadGeneratedWavBlob(wavBlob, "Gemini 3.8 Flash TTS");
+      fetch(`${this.geminiUrl}/api/gemini/health`, { signal: AbortSignal.timeout(4000) })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d?.quota && this.renderGeminiQuota(d.quota))
+        .catch(() => {});
     } catch (err) {
       if (err.name === "AbortError") {
         this.el.outputNote.textContent = "Generation stopped.";
