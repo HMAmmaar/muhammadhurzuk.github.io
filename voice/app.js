@@ -355,6 +355,7 @@ class VoiceStudio {
       geminiConsentStatus: document.getElementById("gemini-consent-status"),
 
       sampleBlock: document.getElementById("sample-block"),
+      sampleScriptDetails: document.getElementById("sample-script-details"),
       sampleStepNum: document.getElementById("sample-step-num"),
       step1Meta: document.getElementById("step1-meta"),
       geminiRefStatus: document.getElementById("gemini-ref-status"),
@@ -889,19 +890,22 @@ class VoiceStudio {
       if (connected) return;
     }
 
-    // Probe same-origin /api/gemini/health (active when hosted on Cloud Run)
-    try {
-      const res = await fetch("./api/gemini/health", { signal: AbortSignal.timeout(2000) });
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.ok && data?.configured) {
-          this.el.geminiUrlInput.value = window.location.origin;
-          const connected = await this.connectGemini(window.location.origin, { silentFallback: true });
-          if (connected) return;
+    // Probe same-origin /api/gemini/health only on non-static hosts (e.g. Cloud Run / local server)
+    const isStaticHost = /(?:^|\.)github\.io$/i.test(window.location.hostname);
+    if (!isStaticHost) {
+      try {
+        const res = await fetch("./api/gemini/health", { signal: AbortSignal.timeout(2000) });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.ok && data?.configured) {
+            this.el.geminiUrlInput.value = window.location.origin;
+            const connected = await this.connectGemini(window.location.origin, { silentFallback: true });
+            if (connected) return;
+          }
         }
+      } catch {
+        // Fallback to Cloud Run Gemini backend below
       }
-    } catch {
-      // Static GitHub Pages host — default to Cloud Run Gemini backend below
     }
 
     // Default to Gemini Cloud Run backend; only load local English bundle on explicit choice
@@ -1589,7 +1593,9 @@ class VoiceStudio {
     } else {
       this.el.recStatusLabel.textContent = "Recording voice sample…";
       this.el.recPromptBox.hidden = false;
-      this.el.recPromptText.textContent = this.getActiveCalibrationScript();
+      this.el.recPromptText.textContent = this.el.sampleScriptDetails?.open
+        ? this.getActiveCalibrationScript()
+        : "Speak naturally about anything for 10–25s — no script needed.";
       this.el.recPromptText.setAttribute("dir", "ltr");
       this.el.btnStopRecordLabel.textContent = "Stop Recording";
     }

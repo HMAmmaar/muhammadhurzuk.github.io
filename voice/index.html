@@ -145,6 +145,8 @@
             <span class="step-pill-status" id="gemini-consent-status">Not recorded</span>
           </div>
 
+          <p class="capture-step__sub">Read this exact sentence word-for-word.</p>
+
           <div class="consent-lang-row">
             <label for="consent-lang-select" class="consent-lang-label">Language</label>
             <select id="consent-lang-select" class="lang-select lang-select--sm" aria-label="Consent phrase language">
@@ -209,28 +211,7 @@
             <span class="step-pill-status" id="gemini-ref-status" hidden>Not recorded</span>
           </div>
 
-          <div class="calibration-inline" id="calibration-card">
-            <div class="calibration-inline__top">
-              <div role="tablist" aria-label="Sample script presets" class="cal-tabs">
-                <button type="button" role="tab" id="tab-warm" aria-selected="true" aria-controls="panel-warm" tabindex="0" class="cal-tab is-active" data-prompt="warm">Warm</button>
-                <button type="button" role="tab" id="tab-urgent" aria-selected="false" aria-controls="panel-urgent" tabindex="-1" class="cal-tab" data-prompt="urgent">Urgent</button>
-                <button type="button" role="tab" id="tab-thanks" aria-selected="false" aria-controls="panel-thanks" tabindex="-1" class="cal-tab" data-prompt="thanks">Thanks</button>
-              </div>
-              <button type="button" class="copy-btn copy-btn--xs" id="btn-copy-prompt" title="Copy sample script">
-                <span>Copy</span>
-              </button>
-            </div>
-
-            <div role="tabpanel" id="panel-warm" aria-labelledby="tab-warm" class="cal-panel">
-              <p>“Every single contribution brings clean water closer to families who have walked miles for it today. When we come together with open hands, small gifts turn into lasting change. Thank you for standing beside our community when it matters most.”</p>
-            </div>
-            <div role="tabpanel" id="panel-urgent" aria-labelledby="tab-urgent" class="cal-panel" hidden>
-              <p>“Winter storms have displaced hundreds of families across the valley this week. Our mobile clinics need emergency medical supplies and warm blankets before Friday. Please give what you can tonight so no neighbor is left waiting.”</p>
-            </div>
-            <div role="tabpanel" id="panel-thanks" aria-labelledby="tab-thanks" class="cal-panel" hidden>
-              <p>“Because of your generosity last month, three neighborhood classrooms now have reliable electricity and books. Every meal served and every lesson taught carries your kindness forward. From all of us on the ground, thank you.”</p>
-            </div>
-          </div>
+          <p class="capture-step__sub" id="sample-step-sub">Say anything naturally — no script needed.</p>
 
           <div class="capture-actions" id="input-controls">
             <button type="button" class="btn btn-capture" id="btn-record" disabled>
@@ -251,6 +232,32 @@
               <span>Upload</span>
             </label>
           </div>
+
+          <details class="sample-script-details" id="sample-script-details">
+            <summary class="sample-script-details__summary">Need something to read? (Optional)</summary>
+            <div class="calibration-inline" id="calibration-card">
+              <div class="calibration-inline__top">
+                <div role="tablist" aria-label="Sample script presets" class="cal-tabs">
+                  <button type="button" role="tab" id="tab-warm" aria-selected="true" aria-controls="panel-warm" tabindex="0" class="cal-tab is-active" data-prompt="warm">Warm</button>
+                  <button type="button" role="tab" id="tab-urgent" aria-selected="false" aria-controls="panel-urgent" tabindex="-1" class="cal-tab" data-prompt="urgent">Urgent</button>
+                  <button type="button" role="tab" id="tab-thanks" aria-selected="false" aria-controls="panel-thanks" tabindex="-1" class="cal-tab" data-prompt="thanks">Thanks</button>
+                </div>
+                <button type="button" class="copy-btn copy-btn--xs" id="btn-copy-prompt" title="Copy sample script">
+                  <span>Copy</span>
+                </button>
+              </div>
+
+              <div role="tabpanel" id="panel-warm" aria-labelledby="tab-warm" class="cal-panel">
+                <p>“Every single contribution brings clean water closer to families who have walked miles for it today. When we come together with open hands, small gifts turn into lasting change. Thank you for standing beside our community when it matters most.”</p>
+              </div>
+              <div role="tabpanel" id="panel-urgent" aria-labelledby="tab-urgent" class="cal-panel" hidden>
+                <p>“Winter storms have displaced hundreds of families across the valley this week. Our mobile clinics need emergency medical supplies and warm blankets before Friday. Please give what you can tonight so no neighbor is left waiting.”</p>
+              </div>
+              <div role="tabpanel" id="panel-thanks" aria-labelledby="tab-thanks" class="cal-panel" hidden>
+                <p>“Because of your generosity last month, three neighborhood classrooms now have reliable electricity and books. Every meal served and every lesson taught carries your kindness forward. From all of us on the ground, thank you.”</p>
+              </div>
+            </div>
+          </details>
         </section>
 
         <!-- Shared Active Microphone Recording Panel -->

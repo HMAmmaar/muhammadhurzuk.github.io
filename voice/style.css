@@ -2025,6 +2025,13 @@ button.status-pill[aria-expanded="true"] .status-pill__chevron {
   white-space: nowrap;
 }
 
+.capture-step__sub {
+  margin: -2px 0 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--on-surface-muted);
+}
+
 .step-pill-status {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -2100,6 +2107,47 @@ button.status-pill[aria-expanded="true"] .status-pill__chevron {
   font-size: 14px;
   line-height: 22px;
   overflow-wrap: anywhere;
+}
+
+.sample-script-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sample-script-details__summary {
+  list-style: none;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--on-surface-muted);
+  padding: 6px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  user-select: none;
+  transition: color 120ms ease-out;
+}
+
+.sample-script-details__summary:hover {
+  color: var(--on-surface);
+}
+
+.sample-script-details__summary::-webkit-details-marker {
+  display: none;
+}
+
+.sample-script-details__summary::after {
+  content: "▾";
+  font-size: 12px;
+  transition: transform 120ms ease-out;
+}
+
+.sample-script-details:not([open]) .sample-script-details__summary::after {
+  transform: rotate(-90deg);
 }
 
 .capture-actions {
@@ -2560,7 +2608,8 @@ button.status-pill[aria-expanded="true"] .status-pill__chevron {
     font-size: 14px;
   }
 
-  .btn-load-more {
+  .btn-load-more,
+  .sample-script-details__summary {
     min-height: 44px;
   }
 }
