@@ -1,6 +1,7 @@
 /**
- * Voice Studio — Client-side Charity Voice-Over App Controller
- * Powered by Kyutai Pocket TTS (ONNX Runtime Web) via hemanth/pocket-voice worker.
+ * Voice Studio — Client-side Charity Voice-Over Studio
+ * UI: Google Stitch Warm Light Editorial Design System
+ * Engine: Kyutai Pocket TTS (ONNX Runtime Web) via hemanth/pocket-voice worker
  */
 
 import { PCMPlayerWorklet as PCMPlayer } from "./PCMPlayerWorklet.js";
@@ -13,39 +14,41 @@ const IS_IOS =
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const MAX_CLONE_SECONDS = IS_IOS ? 10 : 20;
+const WAVE_BAR_COUNT = 26;
 
-const CALIBRATION_PROMPTS = {
-  appeal: {
-    text: "For most of us, a warm meal at the end of the day is something we never have to think twice about. Right now, for thousands of families in our community, it’s the hardest question they face every evening. Just ten pounds can provide a week of essentials for a family in need. Please visit our page today and give what you can—together, we can make sure no one is left behind.",
-    note: "Recommended — captures empathy, steady pacing, numbers, and a hopeful call to action.",
-  },
-  storyteller: {
-    text: "Thank you so much for taking a moment to listen today. Every small act of kindness adds up to real, lasting change for the people who need it most. With your support, we can bring hope, warmth, and practical help straight to our community.",
-    note: "Shorter conversational read — great for warm donor thank-you notes and updates.",
-  },
-};
-
-const SCRIPT_PRESETS = {
+const SCRIPT_TEMPLATES = {
   appeal:
-    "Right now, families across our community are facing an impossible choice between heating their homes and putting food on the table. With your help, we can change that tonight. Just fifteen pounds provides a warm meal parcel and winter essentials for a household in need. Please visit our fundraising page and give what you can today.",
-  thankyou:
-    "Thank you so much for your generous support. Because of people like you, over four hundred local families received hot meals and warm care this month. Every gift truly matters, and we couldn't do this without you.",
+    "Right now, forty-two families in northern Sindh are waiting for a solar-powered water pump that will cut a three-hour daily walk down to five minutes. Your gift of twenty-five dollars funds clean drinking water for an entire household for a full year. Tap the link below to help us finish this well before Friday.",
   impact:
-    "Six months ago, our community kitchen opened its doors with a single promise: no neighbour left behind. Thanks to your donations, we've now served more than twelve thousand fresh meals and helped dozens of families get back on their feet. Together, we're building something that lasts.",
+    "Last month, ninety-four donors like you funded school kits and warm coats for every child in the Valley Primary School. Attendance rose by forty percent in just three weeks. Thank you for turning compassion into something children can carry to class every morning.",
+  cta:
+    "Every dollar matched tonight doubles your impact for families rebuilding after the floods. Take sixty seconds to share this campaign or chip in ten dollars right now.",
 };
 
 const VOICE_PERSONAS = {
-  alba: { label: "Alba", desc: "Warm British narrator" },
-  charles: { label: "Charles", desc: "Deep & commanding" },
-  anna: { label: "Anna", desc: "Calm & clear" },
-  eve: { label: "Eve", desc: "Crisp & friendly" },
-  liam: { label: "Liam", desc: "Steady storyteller" },
-  olivia: { label: "Olivia", desc: "Poised & expressive" },
-  noah: { label: "Noah", desc: "Measured cadence" },
-  maya: { label: "Maya", desc: "Bright & energetic" },
-  jean: { label: "Jean", desc: "Deep baritone" },
-  sam: { label: "Sam", desc: "Relaxed & natural" },
+  alba: { label: "Alba", desc: "Warm Narrator" },
+  azelma: { label: "Azelma", desc: "Clear & Gentle" },
+  cosette: { label: "Cosette", desc: "Calm Storyteller" },
+  eponine: { label: "Eponine", desc: "Expressive" },
+  fantine: { label: "Fantine", desc: "Soft & Sincere" },
+  javert: { label: "Javert", desc: "Deep & Authoritative" },
+  jean: { label: "Jean", desc: "Warm Baritone" },
+  marius: { label: "Marius", desc: "Clear Appeal" },
 };
+
+const PLAY_SVG = `<path d="M8 5v14l11-7z" />`;
+const PAUSE_SVG = `<rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" />`;
+
+const ICON_CUSTOM = `<svg class="voice-row__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M19 8c1.5 1.5 1.5 5 0 6.5"/><path d="M16.5 10c.7.7.7 2.3 0 3"/></svg>`;
+const ICON_BUILTIN = `<svg class="voice-row__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></svg>`;
+const ICON_DELETE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`;
+
+function formatTimecode(sec) {
+  const safe = Number.isFinite(sec) && sec > 0 ? Math.floor(sec) : 0;
+  const m = String(Math.floor(safe / 60)).padStart(2, "0");
+  const s = String(safe % 60).padStart(2, "0");
+  return `${m}:${s}`;
+}
 
 class VoiceStudio {
   constructor() {
@@ -56,153 +59,192 @@ class VoiceStudio {
     this.isGenerating = false;
     this.isEncoding = false;
 
-    // Recording & mic meter
+    // Recording & live mic meter
     this.mediaRecorder = null;
     this.recordedChunks = [];
     this.recordingTimer = null;
     this.recordingSeconds = 0;
     this.micStream = null;
-    this.micAnalyser = null;
+    this.micMeterCtx = null;
     this.micMeterRaf = null;
+    this.meterBars = [];
 
-    // Cloning & saved voices
+    // Voice library state
     this.customVoiceLoaded = false;
     this.activeVoice = "alba";
     this.activeCustomLabel = "Cloned Voice";
     this.activeSavedVoiceId = null;
     this.lastClonedPCM = null;
+    this.lastClonedDuration = 0;
     this.isLoadingSavedVoice = false;
-    this.refAudioUrl = null;
+    this.savedVoices = [];
     this.builtinVoices = [];
+    this.refAudioUrl = null;
 
-    // Output playback & WAV export
+    // Output playback & waveform
     this.generationStartTime = 0;
     this.currentChunks = [];
     this.lastAudioUrl = null;
+    this.lastAudioDuration = 0;
     this.rtfMovingAvg = 0;
     this.deferStreamEnd = false;
     this.finalizeTimer = null;
+    this.waveBars = [];
 
     this.el = {
-      statusDot: document.getElementById("status-dot"),
+      statusPill: document.getElementById("engine-status-pill"),
       statusText: document.getElementById("status-text"),
       engineBanner: document.getElementById("engine-banner"),
       engineBannerTitle: document.getElementById("engine-banner-title"),
       engineBannerDetail: document.getElementById("engine-banner-detail"),
 
-      calibrationText: document.getElementById("calibration-text"),
-      calibrationNote: document.getElementById("calibration-note"),
       btnCopyPrompt: document.getElementById("btn-copy-prompt"),
-
+      inputControls: document.getElementById("input-controls"),
       btnRecord: document.getElementById("btn-record"),
-      recordLabel: document.getElementById("record-label"),
-      recTimer: document.getElementById("rec-timer"),
-      recordHint: document.getElementById("record-hint"),
-      micMeterFill: document.getElementById("mic-meter-fill"),
-
       dropzone: document.getElementById("dropzone"),
       fileUpload: document.getElementById("file-upload"),
-      uploadLabel: document.getElementById("upload-label"),
+
+      recordingPanel: document.getElementById("recording-panel"),
+      recTimer: document.getElementById("rec-timer"),
+      liveMeter: document.getElementById("live-meter"),
+      btnStopRecord: document.getElementById("btn-stop-record"),
 
       cloneFeedback: document.getElementById("clone-feedback"),
       cloneStatus: document.getElementById("clone-status"),
       cloneNote: document.getElementById("clone-note"),
       btnOpenSave: document.getElementById("btn-open-save"),
-      refPreview: document.getElementById("ref-preview"),
-      refAudio: document.getElementById("ref-audio"),
 
-      savedVoicesList: document.getElementById("saved-voices-list"),
-      savedEmpty: document.getElementById("saved-empty"),
-      voiceGallery: document.getElementById("voice-gallery"),
+      voiceList: document.getElementById("voice-list"),
+      voicesCount: document.getElementById("voices-count"),
 
-      activeVoiceChip: document.getElementById("active-voice-chip"),
       activeVoiceLabel: document.getElementById("active-voice-label"),
-      voiceSelect: document.getElementById("voice-select"),
       langSelect: document.getElementById("language-select"),
 
       textInput: document.getElementById("text-input"),
-      charCount: document.getElementById("char-count"),
       wordCount: document.getElementById("word-count"),
-      estDuration: document.getElementById("est-duration"),
+      readDuration: document.getElementById("read-duration"),
 
       btnGenerate: document.getElementById("btn-generate"),
+      generateLabel: document.getElementById("generate-label"),
       btnStop: document.getElementById("btn-stop"),
 
-      waveform: document.getElementById("waveform"),
-      waveformPlaceholder: document.getElementById("waveform-placeholder"),
-      statTTFB: document.getElementById("stat-ttfb"),
-      statRTFx: document.getElementById("stat-rtfx"),
-      statDuration: document.getElementById("stat-duration"),
-      outputPlayer: document.getElementById("output-player"),
+      deckStatusIcon: document.getElementById("deck-status-icon"),
+      btnPlayOutput: document.getElementById("btn-play-output"),
+      playOutputIcon: document.getElementById("play-output-icon"),
+      waveformBars: document.getElementById("waveform-bars"),
+      waveformCanvas: document.getElementById("waveform"),
+      scrubber: document.getElementById("scrubber"),
+      scrubberFill: document.getElementById("scrubber-fill"),
+      playerTime: document.getElementById("player-time"),
       outputAudio: document.getElementById("output-audio"),
       outputNote: document.getElementById("output-note"),
       btnDownload: document.getElementById("btn-download"),
 
       saveModal: document.getElementById("save-modal"),
-      saveInput: document.getElementById("save-voice-name"),
+      saveClose: document.getElementById("save-close"),
       saveCancel: document.getElementById("save-cancel"),
       saveConfirm: document.getElementById("save-confirm"),
+      saveInput: document.getElementById("save-voice-name"),
+      btnPlayPreview: document.getElementById("btn-play-preview"),
+      playPreviewIcon: document.getElementById("play-preview-icon"),
+      previewBarLabel: document.getElementById("preview-bar-label"),
+      previewBarDuration: document.getElementById("preview-bar-duration"),
+      refAudio: document.getElementById("ref-audio"),
     };
 
-    this.el.recordHint.textContent = `Use your mic (auto-stops at ${MAX_CLONE_SECONDS}s)`;
-    this.updateScriptStats();
+    this.buildMeterBars();
+    this.buildWaveformBars();
+    this.updateScriptMetrics();
     this.bindEvents();
-    this.setupWaveform();
+    this.setupLiveWaveformCanvas();
     this.loadSavedVoices();
     this.initWorker();
   }
 
+  buildMeterBars() {
+    this.el.liveMeter.innerHTML = "";
+    this.meterBars = [];
+    for (let i = 0; i < 18; i++) {
+      const bar = document.createElement("span");
+      bar.className = "live-meter__bar" + (i % 3 === 2 ? " is-alt" : "");
+      bar.style.height = "8px";
+      this.el.liveMeter.appendChild(bar);
+      this.meterBars.push(bar);
+    }
+  }
+
+  buildWaveformBars(peaks = null) {
+    this.el.waveformBars.innerHTML = "";
+    this.waveBars = [];
+    const defaults = [
+      30, 50, 75, 42, 65, 92, 55, 34, 68, 44, 78, 52, 32,
+      62, 46, 80, 54, 38, 66, 48, 70, 40, 56, 36, 44, 28,
+    ];
+    for (let i = 0; i < WAVE_BAR_COUNT; i++) {
+      const bar = document.createElement("span");
+      bar.className = "waveform-bar";
+      const pct = peaks ? Math.max(18, Math.min(100, peaks[i] * 100)) : defaults[i % defaults.length];
+      bar.style.height = `${Math.round(pct)}%`;
+      this.el.waveformBars.appendChild(bar);
+      this.waveBars.push(bar);
+    }
+  }
+
   bindEvents() {
-    // Calibration prompt tabs
-    document.querySelectorAll(".prompt-tab").forEach((tab) => {
+    // Calibration tabs
+    const tabs = document.querySelectorAll(".cal-tab");
+    const panels = document.querySelectorAll(".cal-panel");
+    tabs.forEach((tab) => {
       tab.addEventListener("click", () => {
-        const key = tab.dataset.prompt;
-        const prompt = CALIBRATION_PROMPTS[key];
-        if (!prompt) return;
-        document.querySelectorAll(".prompt-tab").forEach((t) => {
+        tabs.forEach((t) => {
           const active = t === tab;
           t.classList.toggle("is-active", active);
           t.setAttribute("aria-selected", String(active));
+          t.setAttribute("tabindex", active ? "0" : "-1");
         });
-        this.el.calibrationText.textContent = prompt.text;
-        this.el.calibrationNote.textContent = prompt.note;
+        panels.forEach((p) => {
+          const match = p.id === tab.getAttribute("aria-controls");
+          if (match) p.removeAttribute("hidden");
+          else p.setAttribute("hidden", "");
+        });
       });
     });
 
     this.el.btnCopyPrompt.addEventListener("click", async () => {
+      const activePanel = document.querySelector(".cal-panel:not([hidden]) p");
+      if (!activePanel) return;
+      const text = activePanel.textContent.replace(/^[“"]|[”"]$/g, "").trim();
+      const labelEl = this.el.btnCopyPrompt.querySelector("span");
       try {
-        await navigator.clipboard.writeText(this.el.calibrationText.textContent.trim());
-        const prev = this.el.btnCopyPrompt.textContent;
-        this.el.btnCopyPrompt.textContent = "Copied";
-        setTimeout(() => {
-          this.el.btnCopyPrompt.textContent = prev;
-        }, 1400);
+        await navigator.clipboard.writeText(text);
+        labelEl.textContent = "Copied";
+        setTimeout(() => (labelEl.textContent = "Copy"), 1400);
       } catch {
-        this.el.btnCopyPrompt.textContent = "Select text";
+        labelEl.textContent = "Select text";
       }
     });
 
     // Record & upload
-    this.el.btnRecord.addEventListener("click", () => this.toggleRecording());
+    this.el.btnRecord.addEventListener("click", () => this.startRecording());
+    this.el.btnStopRecord.addEventListener("click", () => this.stopRecording());
     this.el.fileUpload.addEventListener("change", (e) => this.handleFileInput(e));
 
     this.el.dropzone.addEventListener("click", (e) => {
       if (!this.isWorkerReady || this.isGenerating || this.isEncoding) {
         e.preventDefault();
         if (!this.isWorkerReady) {
-          this.setCloneStatus("Voice engine is still loading — please wait a moment.", "");
+          this.setCloneStatus("Voice engine is still loading — please wait.", "");
         }
       }
     });
-
     this.el.dropzone.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        if (!this.isWorkerReady || this.isGenerating || this.isEncoding) return;
-        this.el.fileUpload.click();
+        if (this.isWorkerReady && !this.isGenerating && !this.isEncoding) {
+          this.el.fileUpload.click();
+        }
       }
     });
-
     this.el.dropzone.addEventListener("dragover", (e) => {
       e.preventDefault();
       if (this.isWorkerReady && !this.isGenerating && !this.isEncoding) {
@@ -217,45 +259,32 @@ class VoiceStudio {
       this.el.dropzone.classList.remove("is-dragover");
       if (!this.isWorkerReady || this.isGenerating || this.isEncoding) return;
       const file = e.dataTransfer?.files?.[0];
-      if (file) await this.ingestUploadedFile(file);
+      if (file) await this.processVoiceClip(file, file.name);
     });
 
     this.el.btnOpenSave.addEventListener("click", () => this.openSaveModal());
 
-    // Script input & presets
-    this.el.textInput.addEventListener("input", () => {
-      this.updateScriptStats();
-      this.syncButtons();
+    // Language switch
+    this.el.langSelect.addEventListener("change", () => {
+      if (this.isGenerating || !this.isWorkerReady) return;
+      this.setBanner("Switching language model…", "Downloading ONNX weights for the selected language.");
+      this.setBusyControls(true);
+      this.worker.postMessage({ type: "set_language", data: { language: this.el.langSelect.value } });
     });
 
-    document.querySelectorAll(".preset-pill").forEach((pill) => {
-      pill.addEventListener("click", () => {
-        const text = SCRIPT_PRESETS[pill.dataset.preset];
-        if (!text) return;
-        this.el.textInput.value = text;
-        this.updateScriptStats();
+    // Templates & script input
+    document.querySelectorAll(".tpl-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".tpl-chip").forEach((c) => c.classList.toggle("is-selected", c === chip));
+        this.el.textInput.value = SCRIPT_TEMPLATES[chip.dataset.template] || "";
+        this.updateScriptMetrics();
         this.syncButtons();
       });
     });
 
-    // Voice & language controls
-    this.el.voiceSelect.addEventListener("change", () => {
-      if (this.isGenerating || !this.isWorkerReady) return;
-      const voice = this.el.voiceSelect.value;
-      if (voice === "custom" && !this.customVoiceLoaded) return;
-      this.worker.postMessage({ type: "set_voice", data: { voiceName: voice } });
-      this.activeVoice = voice;
-      if (voice !== "custom") {
-        this.activeSavedVoiceId = null;
-      }
-      this.updateActiveVoiceUI();
-    });
-
-    this.el.langSelect.addEventListener("change", () => {
-      if (this.isGenerating || !this.isWorkerReady) return;
-      this.setBanner("Switching language bundle…", "Downloading and loading ONNX models for the selected language.");
-      this.worker.postMessage({ type: "set_language", data: { language: this.el.langSelect.value } });
-      this.setBusyControls(true);
+    this.el.textInput.addEventListener("input", () => {
+      this.updateScriptMetrics();
+      this.syncButtons();
     });
 
     // Generate / Stop / Download
@@ -263,7 +292,24 @@ class VoiceStudio {
     this.el.btnStop.addEventListener("click", () => this.stop());
     this.el.btnDownload.addEventListener("click", () => this.downloadAudio());
 
+    // Custom Output Audio Player
+    this.el.btnPlayOutput.addEventListener("click", () => this.toggleOutputPlayback());
+    this.el.scrubber.addEventListener("click", (e) => this.seekOutput(e));
+    this.el.waveformBars.addEventListener("click", (e) => this.seekOutput(e));
+    this.el.outputAudio.addEventListener("timeupdate", () => this.updateOutputProgress());
+    this.el.outputAudio.addEventListener("ended", () => {
+      this.el.playOutputIcon.innerHTML = PLAY_SVG;
+      this.updateOutputProgress(0);
+    });
+    this.el.outputAudio.addEventListener("pause", () => {
+      this.el.playOutputIcon.innerHTML = PLAY_SVG;
+    });
+    this.el.outputAudio.addEventListener("play", () => {
+      this.el.playOutputIcon.innerHTML = PAUSE_SVG;
+    });
+
     // Save modal
+    this.el.saveClose.addEventListener("click", () => this.closeSaveModal());
     this.el.saveCancel.addEventListener("click", () => this.closeSaveModal());
     this.el.saveConfirm.addEventListener("click", () => this.confirmSaveVoice());
     this.el.saveModal.addEventListener("click", (e) => {
@@ -273,13 +319,31 @@ class VoiceStudio {
       if (e.key === "Enter") this.confirmSaveVoice();
       if (e.key === "Escape") this.closeSaveModal();
     });
+
+    // Modal reference clip preview
+    this.el.btnPlayPreview.addEventListener("click", () => {
+      if (!this.el.refAudio.src) return;
+      if (this.el.refAudio.paused) {
+        this.el.refAudio.play().catch(() => {});
+      } else {
+        this.el.refAudio.pause();
+      }
+    });
+    this.el.refAudio.addEventListener("play", () => {
+      this.el.playPreviewIcon.innerHTML = PAUSE_SVG;
+    });
+    this.el.refAudio.addEventListener("pause", () => {
+      this.el.playPreviewIcon.innerHTML = PLAY_SVG;
+    });
+    this.el.refAudio.addEventListener("ended", () => {
+      this.el.playPreviewIcon.innerHTML = PLAY_SVG;
+    });
   }
 
-  // ── Worker Initialization ──
+  // ── Worker Lifecycle ──
 
   initWorker() {
-    this.updateStatus("Initializing…", "loading");
-    this.el.dropzone.classList.add("is-disabled");
+    this.updateStatus("Loading…", "loading");
     this.syncButtons();
 
     if (IS_IOS && typeof MainThreadWorkerShim !== "undefined") {
@@ -289,15 +353,13 @@ class VoiceStudio {
     }
 
     this.worker.onmessage = (e) => this.handleWorkerMessage(e.data);
-    if (this.worker._flushPendingOutbound) {
-      this.worker._flushPendingOutbound();
-    }
+    if (this.worker._flushPendingOutbound) this.worker._flushPendingOutbound();
     this.worker.onerror = (e) => {
       console.error("Worker error:", e);
-      this.updateStatus("Engine failed", "error");
+      this.updateStatus("Engine Error", "error");
       this.setBanner(
         "Voice engine failed to load",
-        "Try refreshing the page or using a modern Chromium/Safari browser.",
+        "Try refreshing the page in a modern Chrome, Edge, or Safari browser.",
         true
       );
     };
@@ -307,7 +369,13 @@ class VoiceStudio {
   handleWorkerMessage(msg) {
     switch (msg.type) {
       case "status":
-        this.updateStatus(msg.status, msg.state);
+        if (msg.state === "idle" && this.isWorkerReady && msg.status === "Ready") {
+          this.updateStatus("Ready · 100% Local", "ready");
+        } else if (msg.state === "idle" && msg.status.startsWith("Finished")) {
+          this.updateStatus("Ready · 100% Local", "ready");
+        } else {
+          this.updateStatus(msg.status, msg.state);
+        }
         if (!this.isWorkerReady && msg.state === "loading") {
           this.el.engineBannerTitle.textContent = msg.status;
         }
@@ -315,9 +383,11 @@ class VoiceStudio {
 
       case "voices_loaded":
         this.builtinVoices = msg.voices || [];
-        this.buildGallery(this.builtinVoices);
-        this.populateVoices(this.builtinVoices, msg.defaultVoice);
-        this.updateActiveVoiceUI();
+        if (!this.customVoiceLoaded) {
+          this.activeVoice = msg.defaultVoice || this.builtinVoices[0] || "alba";
+        }
+        this.renderVoiceList();
+        this.updateActiveVoiceChip();
         break;
 
       case "bundle_loaded":
@@ -329,42 +399,37 @@ class VoiceStudio {
       case "loaded":
         this.isWorkerReady = true;
         this.el.engineBanner.hidden = true;
-        this.el.dropzone.classList.remove("is-disabled");
+        this.updateStatus("Ready · 100% Local", "ready");
         this.setBusyControls(false);
         this.syncButtons();
         break;
 
-      case "voice_encoded": {
+      case "voice_encoded":
         this.isEncoding = false;
         this.customVoiceLoaded = true;
-        this.addCustomToDropdown();
-        this.el.voiceSelect.value = "custom";
         this.activeVoice = "custom";
-        this.setCloneStatus(
-          this.isLoadingSavedVoice ? "Saved voice ready ✓" : "Voice cloned & active ✓",
-          "ready"
-        );
-        this.el.btnOpenSave.hidden = this.isLoadingSavedVoice;
-        this.updateActiveVoiceUI();
-        this.setBusyControls(false);
-        this.syncButtons();
-
-        if (!this.isLoadingSavedVoice) {
+        if (this.isLoadingSavedVoice) {
+          this.setCloneStatus("Saved voice active", "ready");
+          this.el.btnOpenSave.hidden = true;
+        } else {
           this.activeSavedVoiceId = null;
           this.activeCustomLabel = "Cloned Voice";
-          this.updateActiveVoiceUI();
+          this.setCloneStatus("Voice cloned & ready to save", "ready");
+          this.el.btnOpenSave.hidden = false;
           this.openSaveModal();
         }
         this.isLoadingSavedVoice = false;
+        this.renderVoiceList();
+        this.updateActiveVoiceChip();
+        this.setBusyControls(false);
+        this.syncButtons();
         break;
-      }
 
       case "voice_set":
         this.activeVoice = msg.voiceName;
-        if (msg.voiceName !== "custom") {
-          this.activeSavedVoiceId = null;
-        }
-        this.updateActiveVoiceUI();
+        if (msg.voiceName !== "custom") this.activeSavedVoiceId = null;
+        this.renderVoiceList();
+        this.updateActiveVoiceChip();
         this.setBusyControls(false);
         this.syncButtons();
         break;
@@ -378,7 +443,7 @@ class VoiceStudio {
         break;
 
       case "error":
-        console.error("Worker reported error:", msg.error);
+        console.error("Worker error:", msg.error);
         this.isEncoding = false;
         this.isGenerating = false;
         this.updateStatus("Error", "error");
@@ -431,18 +496,14 @@ class VoiceStudio {
       try {
         await this.audioContext.resume();
       } catch {
-        // Autoplay policy may block playback in automated/muted tabs; WAV export still works.
+        // Autoplay policy may block live playback; exported WAV still works.
       }
     }
   }
 
-  // ── Voice Recording & Upload ──
+  // ── Microphone Recording ──
 
-  async toggleRecording() {
-    if (this.mediaRecorder && this.mediaRecorder.state === "recording") {
-      this.stopRecording();
-      return;
-    }
+  async startRecording() {
     if (!this.isWorkerReady || this.isGenerating || this.isEncoding) return;
 
     try {
@@ -473,32 +534,27 @@ class VoiceStudio {
           this.micStream = null;
         }
         clearInterval(this.recordingTimer);
-        this.el.recTimer.hidden = true;
-        this.el.recordLabel.textContent = "Record Voice";
-        this.el.btnRecord.classList.remove("is-recording");
+        this.el.recordingPanel.hidden = true;
+        this.el.inputControls.hidden = false;
 
         const blobType = this.mediaRecorder?.mimeType || "audio/webm";
         const blob = new Blob(this.recordedChunks, { type: blobType });
         if (blob.size === 0) {
-          this.setCloneStatus("Recording was empty — try again.", "error");
+          this.setCloneStatus("Recording was empty — please try again.", "error");
           return;
         }
         await this.processVoiceClip(blob, "recorded clip");
       };
 
+      this.el.inputControls.hidden = true;
+      this.el.recordingPanel.hidden = false;
+      this.el.recTimer.textContent = `00:00 / ${formatTimecode(MAX_CLONE_SECONDS)}`;
       this.startMicMeter(stream);
       this.mediaRecorder.start(100);
-      this.el.btnRecord.classList.add("is-recording");
-      this.el.recordLabel.textContent = "Stop Recording";
-      this.el.recTimer.textContent = "0:00";
-      this.el.recTimer.hidden = false;
-      this.setCloneStatus("Recording… read the prompt naturally", "");
 
       this.recordingTimer = setInterval(() => {
         this.recordingSeconds += 1;
-        const m = Math.floor(this.recordingSeconds / 60);
-        const s = String(this.recordingSeconds % 60).padStart(2, "0");
-        this.el.recTimer.textContent = `${m}:${s}`;
+        this.el.recTimer.textContent = `${formatTimecode(this.recordingSeconds)} / ${formatTimecode(MAX_CLONE_SECONDS)}`;
         if (this.recordingSeconds >= MAX_CLONE_SECONDS) {
           this.stopRecording();
         }
@@ -520,26 +576,24 @@ class VoiceStudio {
       this.micMeterCtx = new AudioCtx();
       const source = this.micMeterCtx.createMediaStreamSource(stream);
       const analyser = this.micMeterCtx.createAnalyser();
-      analyser.fftSize = 256;
+      analyser.fftSize = 128;
       source.connect(analyser);
       const data = new Uint8Array(analyser.frequencyBinCount);
 
-      const update = () => {
+      const tick = () => {
         if (!this.micMeterCtx) return;
-        analyser.getByteTimeDomainData(data);
-        let sum = 0;
-        for (let i = 0; i < data.length; i++) {
-          const v = (data[i] - 128) / 128;
-          sum += v * v;
+        analyser.getByteFrequencyData(data);
+        const count = this.meterBars.length;
+        for (let i = 0; i < count; i++) {
+          const val = data[Math.min(data.length - 1, i * 2)] || 0;
+          const height = Math.max(6, Math.round((val / 255) * 40));
+          this.meterBars[i].style.height = `${height}px`;
         }
-        const rms = Math.sqrt(sum / data.length);
-        const pct = Math.min(100, Math.round(rms * 320));
-        this.el.micMeterFill.style.width = `${pct}%`;
-        this.micMeterRaf = requestAnimationFrame(update);
+        this.micMeterRaf = requestAnimationFrame(tick);
       };
-      update();
+      tick();
     } catch {
-      // Meter is purely visual
+      // Visual meter only
     }
   }
 
@@ -552,36 +606,29 @@ class VoiceStudio {
       this.micMeterCtx.close().catch(() => {});
       this.micMeterCtx = null;
     }
-    this.el.micMeterFill.style.width = "0%";
   }
 
   getSupportedMime() {
-    const isSafari =
-      /^((?!chrome|android).)*safari/i.test(navigator.userAgent) || IS_IOS;
+    const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent) || IS_IOS;
     const candidates = isSafari
       ? ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"]
       : ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
     for (const mime of candidates) {
-      if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(mime)) {
-        return mime;
-      }
+      if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(mime)) return mime;
     }
     return "";
   }
+
+  // ── Upload & Voice Clip Encoding ──
 
   async handleFileInput(e) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     if (!this.isWorkerReady) {
-      this.setCloneStatus("Voice engine is still loading — please wait a moment.", "");
+      this.setCloneStatus("Voice engine is still loading — please wait.", "");
       return;
     }
-    await this.ingestUploadedFile(file);
-  }
-
-  async ingestUploadedFile(file) {
-    this.setCloneStatus(`Reading ${file.name}…`, "");
     await this.processVoiceClip(file, file.name);
   }
 
@@ -597,7 +644,6 @@ class VoiceStudio {
       const arrayBuffer = await blob.arrayBuffer();
       const audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer.slice(0));
 
-      // Resample to 24kHz mono cleanly (also handles stereo -> mono downmix)
       const targetFrames = Math.max(1, Math.ceil(audioBuffer.duration * SAMPLE_RATE));
       let pcmMono;
       if (audioBuffer.sampleRate !== SAMPLE_RATE || audioBuffer.numberOfChannels > 1) {
@@ -614,24 +660,23 @@ class VoiceStudio {
 
       const maxSamples = SAMPLE_RATE * MAX_CLONE_SECONDS;
       const originalDuration = pcmMono.length / SAMPLE_RATE;
-      const clipped =
-        pcmMono.length > maxSamples ? pcmMono.slice(0, maxSamples) : new Float32Array(pcmMono);
+      const clipped = pcmMono.length > maxSamples ? pcmMono.slice(0, maxSamples) : new Float32Array(pcmMono);
+      this.lastClonedDuration = clipped.length / SAMPLE_RATE;
 
       if (originalDuration > MAX_CLONE_SECONDS + 0.25) {
-        this.el.cloneNote.textContent = `Clip was ${originalDuration.toFixed(1)}s — trimmed to the first ${MAX_CLONE_SECONDS}s for clean, fast browser cloning.`;
+        this.el.cloneNote.textContent = `Clip was ${originalDuration.toFixed(1)}s — trimmed to the first ${MAX_CLONE_SECONDS}s for clean local cloning.`;
         this.el.cloneNote.hidden = false;
       } else if (originalDuration < 3) {
-        this.el.cloneNote.textContent = `Short clip (${originalDuration.toFixed(1)}s) — 8–20 seconds of clear speech gives the best likeness.`;
+        this.el.cloneNote.textContent = `Short clip (${originalDuration.toFixed(1)}s) — 10–15 seconds of clear speech gives the best likeness.`;
         this.el.cloneNote.hidden = false;
       }
 
-      // Show reference clip preview
       if (this.refAudioUrl) URL.revokeObjectURL(this.refAudioUrl);
       this.refAudioUrl = URL.createObjectURL(blob);
       this.el.refAudio.src = this.refAudioUrl;
-      this.el.refPreview.hidden = false;
+      this.el.previewBarLabel.textContent = label === "recorded clip" ? "Recorded sample preview" : label;
+      this.el.previewBarDuration.textContent = formatTimecode(this.lastClonedDuration);
 
-      // Save copy for IndexedDB persistence
       this.lastClonedPCM = new Float32Array(clipped);
       this.isLoadingSavedVoice = false;
 
@@ -645,7 +690,7 @@ class VoiceStudio {
     }
   }
 
-  // ── IndexedDB Voice Storage ──
+  // ── IndexedDB Saved Voices ──
 
   openDB() {
     return new Promise((resolve, reject) => {
@@ -668,7 +713,7 @@ class VoiceStudio {
     const addReq = tx.objectStore(STORE_NAME).add({
       name,
       pcm: this.lastClonedPCM,
-      duration: (this.lastClonedPCM.length / SAMPLE_RATE).toFixed(1),
+      duration: Math.round(this.lastClonedPCM.length / SAMPLE_RATE),
       date: new Date().toISOString(),
     });
     const newId = await new Promise((resolve, reject) => {
@@ -678,9 +723,10 @@ class VoiceStudio {
     db.close();
     this.activeSavedVoiceId = newId;
     this.activeCustomLabel = name;
+    this.activeVoice = "custom";
     this.el.btnOpenSave.hidden = true;
     await this.loadSavedVoices();
-    this.updateActiveVoiceUI();
+    this.updateActiveVoiceChip();
     return newId;
   }
 
@@ -696,7 +742,12 @@ class VoiceStudio {
     if (this.activeSavedVoiceId === id) {
       this.activeSavedVoiceId = null;
       this.activeCustomLabel = "Cloned Voice";
-      this.updateActiveVoiceUI();
+      this.customVoiceLoaded = false;
+      this.activeVoice = this.builtinVoices[0] || "alba";
+      if (this.isWorkerReady) {
+        this.worker.postMessage({ type: "set_voice", data: { voiceName: this.activeVoice } });
+      }
+      this.updateActiveVoiceChip();
     }
     this.loadSavedVoices();
   }
@@ -707,64 +758,134 @@ class VoiceStudio {
       const tx = db.transaction(STORE_NAME, "readonly");
       const req = tx.objectStore(STORE_NAME).getAll();
       req.onsuccess = () => {
-        const voices = req.result || [];
+        this.savedVoices = (req.result || []).reverse();
         db.close();
-        this.renderSavedVoices(voices);
+        this.renderVoiceList();
       };
     } catch {
-      // IndexedDB unavailable (private mode, etc.)
+      this.savedVoices = [];
+      this.renderVoiceList();
     }
   }
 
-  renderSavedVoices(voices) {
-    this.el.savedVoicesList.innerHTML = "";
-    if (!voices.length) {
-      this.el.savedVoicesList.appendChild(this.el.savedEmpty);
-      this.el.savedEmpty.hidden = false;
+  renderVoiceList() {
+    const list = this.el.voiceList;
+    list.innerHTML = "";
+    const total = this.savedVoices.length + this.builtinVoices.length;
+    this.el.voicesCount.textContent = `${total} ${total === 1 ? "voice" : "voices"}`;
+
+    if (total === 0) {
+      const empty = document.createElement("div");
+      empty.className = "voice-list__empty";
+      empty.textContent = "Voices will appear here once the local engine loads.";
+      list.appendChild(empty);
       return;
     }
 
-    for (const v of voices) {
-      const item = document.createElement("div");
-      item.className = "saved-item";
-      item.dataset.id = String(v.id);
-      if (v.id === this.activeSavedVoiceId) item.classList.add("is-active");
-
-      const dateStr = new Date(v.date).toLocaleDateString();
-      item.innerHTML = `
-        <div class="saved-item__dot"></div>
-        <div class="saved-item__info">
-          <div class="saved-item__name">${this.escapeHtml(v.name)}</div>
-          <div class="saved-item__meta">${this.escapeHtml(String(v.duration))}s · ${this.escapeHtml(dateStr)}</div>
-        </div>
-        <button type="button" class="saved-item__delete" title="Delete saved voice" aria-label="Delete ${this.escapeHtml(v.name)}">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </button>
-      `;
-
-      item.addEventListener("click", (e) => {
-        if (e.target.closest(".saved-item__delete")) return;
-        this.loadSavedVoice(v);
+    // 1. Unsaved active clone row (if user clicked Cancel on save modal)
+    if (this.customVoiceLoaded && this.activeSavedVoiceId === null) {
+      const row = this.createVoiceRow({
+        icon: ICON_CUSTOM,
+        name: this.activeCustomLabel,
+        meta: `Unsaved · ${Math.round(this.lastClonedDuration)}s sample`,
+        isActive: this.activeVoice === "custom",
+        onSelect: () => {
+          if (!this.isWorkerReady || this.isGenerating || this.isEncoding) return;
+          this.activeVoice = "custom";
+          this.worker.postMessage({ type: "set_voice", data: { voiceName: "custom" } });
+          this.renderVoiceList();
+          this.updateActiveVoiceChip();
+        },
       });
+      list.appendChild(row);
+    }
 
-      item.querySelector(".saved-item__delete").addEventListener("click", (e) => {
-        e.stopPropagation();
-        this.deleteSavedVoice(v.id);
+    // 2. Saved custom voices from IndexedDB
+    for (const v of this.savedVoices) {
+      const isActive = this.activeVoice === "custom" && this.activeSavedVoiceId === v.id;
+      const row = this.createVoiceRow({
+        icon: ICON_CUSTOM,
+        name: v.name,
+        meta: `Custom · ${v.duration}s sample`,
+        isActive,
+        onSelect: () => this.selectSavedVoice(v),
+        onDelete: () => this.deleteSavedVoice(v.id),
       });
+      list.appendChild(row);
+    }
 
-      this.el.savedVoicesList.appendChild(item);
+    // 3. Built-in Pocket TTS voices
+    for (const id of this.builtinVoices) {
+      const persona = VOICE_PERSONAS[id];
+      const displayName = persona
+        ? `${persona.label} — ${persona.desc}`
+        : id.charAt(0).toUpperCase() + id.slice(1);
+      const isActive = this.activeVoice === id;
+      const row = this.createVoiceRow({
+        icon: ICON_BUILTIN,
+        name: displayName,
+        meta: "Built-in · Pocket TTS",
+        isActive,
+        onSelect: () => {
+          if (!this.isWorkerReady || this.isGenerating || this.isEncoding) return;
+          this.activeVoice = id;
+          this.activeSavedVoiceId = null;
+          this.worker.postMessage({ type: "set_voice", data: { voiceName: id } });
+          this.renderVoiceList();
+          this.updateActiveVoiceChip();
+        },
+      });
+      list.appendChild(row);
     }
   }
 
-  loadSavedVoice(voice) {
+  createVoiceRow({ icon, name, meta, isActive, onSelect, onDelete }) {
+    const row = document.createElement("div");
+    row.className = "voice-row" + (isActive ? " is-active" : "");
+    row.setAttribute("role", "button");
+    row.setAttribute("tabindex", "0");
+
+    row.innerHTML = `
+      <div class="voice-row__main">
+        ${icon}
+        <div class="voice-row__info">
+          <span class="voice-row__name">${this.escapeHtml(name)}</span>
+          <span class="voice-row__meta">${this.escapeHtml(meta)}</span>
+        </div>
+      </div>
+      <div class="voice-row__actions">
+        ${isActive ? `<span class="active-badge">Active</span>` : ""}
+        ${onDelete ? `<button type="button" class="icon-btn is-delete" aria-label="Delete ${this.escapeHtml(name)}">${ICON_DELETE}</button>` : ""}
+      </div>
+    `;
+
+    row.addEventListener("click", (e) => {
+      if (e.target.closest(".is-delete")) return;
+      onSelect();
+    });
+    row.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onSelect();
+      }
+    });
+
+    if (onDelete) {
+      row.querySelector(".is-delete").addEventListener("click", (e) => {
+        e.stopPropagation();
+        onDelete();
+      });
+    }
+    return row;
+  }
+
+  selectSavedVoice(voice) {
     if (!this.isWorkerReady || this.isGenerating || this.isEncoding) return;
     this.isEncoding = true;
     this.isLoadingSavedVoice = true;
     this.activeSavedVoiceId = voice.id;
     this.activeCustomLabel = voice.name;
+    this.lastClonedDuration = voice.duration;
     this.setBusyControls(true);
     this.setCloneStatus(`Loading "${voice.name}"…`, "");
     this.el.cloneNote.hidden = true;
@@ -774,6 +895,17 @@ class VoiceStudio {
     this.worker.postMessage({ type: "encode_voice", data: { audio: copy } }, [copy.buffer]);
   }
 
+  updateActiveVoiceChip() {
+    if (this.activeVoice === "custom") {
+      this.el.activeVoiceLabel.textContent = this.activeCustomLabel;
+    } else {
+      const persona = VOICE_PERSONAS[this.activeVoice];
+      this.el.activeVoiceLabel.textContent = persona
+        ? `${persona.label} — ${persona.desc}`
+        : this.activeVoice.charAt(0).toUpperCase() + this.activeVoice.slice(1);
+    }
+  }
+
   openSaveModal() {
     this.el.saveModal.hidden = false;
     this.el.saveInput.value = "";
@@ -781,6 +913,7 @@ class VoiceStudio {
   }
 
   closeSaveModal() {
+    this.el.refAudio.pause();
     this.el.saveModal.hidden = true;
   }
 
@@ -790,87 +923,7 @@ class VoiceStudio {
     this.closeSaveModal();
   }
 
-  // ── Built-in Demo Gallery ──
-
-  buildGallery(voices) {
-    this.el.voiceGallery.innerHTML = "";
-    for (const v of voices) {
-      const persona = VOICE_PERSONAS[v];
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "voice-card";
-      btn.dataset.voice = v;
-      btn.innerHTML = `
-        <div class="voice-card__name">${this.escapeHtml(persona ? persona.label : v.charAt(0).toUpperCase() + v.slice(1))}</div>
-        <div class="voice-card__desc">${this.escapeHtml(persona ? persona.desc : "Built-in voice")}</div>
-      `;
-      btn.addEventListener("click", () => {
-        if (!this.isWorkerReady || this.isGenerating || this.isEncoding) return;
-        this.activeVoice = v;
-        this.activeSavedVoiceId = null;
-        this.el.voiceSelect.value = v;
-        this.worker.postMessage({ type: "set_voice", data: { voiceName: v } });
-        this.updateActiveVoiceUI();
-      });
-      this.el.voiceGallery.appendChild(btn);
-    }
-  }
-
-  populateVoices(voices, defaultVoice) {
-    this.el.voiceSelect.innerHTML = "";
-    if (this.customVoiceLoaded) {
-      const opt = document.createElement("option");
-      opt.value = "custom";
-      opt.textContent = `★ ${this.activeCustomLabel}`;
-      this.el.voiceSelect.appendChild(opt);
-    }
-    for (const v of voices) {
-      const opt = document.createElement("option");
-      opt.value = v;
-      const persona = VOICE_PERSONAS[v];
-      opt.textContent = persona ? `${persona.label} — ${persona.desc}` : v.charAt(0).toUpperCase() + v.slice(1);
-      this.el.voiceSelect.appendChild(opt);
-    }
-    this.activeVoice = this.customVoiceLoaded ? "custom" : defaultVoice || voices[0] || "alba";
-    this.el.voiceSelect.value = this.activeVoice;
-  }
-
-  addCustomToDropdown() {
-    let opt = [...this.el.voiceSelect.options].find((o) => o.value === "custom");
-    if (!opt) {
-      opt = document.createElement("option");
-      opt.value = "custom";
-      this.el.voiceSelect.prepend(opt);
-    }
-    opt.textContent = `★ ${this.activeCustomLabel}`;
-  }
-
-  updateActiveVoiceUI() {
-    const isCustom = this.activeVoice === "custom";
-    this.el.activeVoiceChip.classList.toggle("is-custom", isCustom);
-    if (isCustom) {
-      this.addCustomToDropdown();
-      this.el.activeVoiceLabel.textContent = `Cloned: ${this.activeCustomLabel}`;
-    } else {
-      const persona = VOICE_PERSONAS[this.activeVoice];
-      const name = persona
-        ? persona.label
-        : this.activeVoice.charAt(0).toUpperCase() + this.activeVoice.slice(1);
-      this.el.activeVoiceLabel.textContent = `Demo: ${name}`;
-    }
-
-    this.el.voiceGallery.querySelectorAll(".voice-card").forEach((card) => {
-      card.classList.toggle("is-active", card.dataset.voice === this.activeVoice);
-    });
-    this.el.savedVoicesList.querySelectorAll(".saved-item").forEach((item) => {
-      item.classList.toggle(
-        "is-active",
-        this.activeVoice === "custom" && Number(item.dataset.id) === this.activeSavedVoiceId
-      );
-    });
-  }
-
-  // ── Generation & WAV Export ──
+  // ── Generation & Output Deck ──
 
   async generate() {
     if (!this.isWorkerReady || this.isGenerating || this.isEncoding) return;
@@ -878,10 +931,9 @@ class VoiceStudio {
     if (!text) return;
 
     await this.ensureAudioContext();
-    if (this.player?.initPromise) {
-      await this.player.initPromise;
-    }
+    if (this.player?.initPromise) await this.player.initPromise;
 
+    this.el.outputAudio.pause();
     this.isGenerating = true;
     this.generationStartTime = performance.now();
     this.currentChunks = [];
@@ -893,26 +945,25 @@ class VoiceStudio {
       URL.revokeObjectURL(this.lastAudioUrl);
       this.lastAudioUrl = null;
     }
-
-    this.el.outputPlayer.hidden = true;
     this.el.outputAudio.removeAttribute("src");
     this.el.btnDownload.disabled = true;
-    this.el.statTTFB.textContent = "—";
-    this.el.statRTFx.textContent = "—";
-    this.el.statDuration.textContent = "—";
-    this.el.outputNote.textContent = "Synthesizing speech in your browser…";
-    this.el.waveformPlaceholder.hidden = true;
+    this.el.btnPlayOutput.disabled = true;
+    this.el.deckStatusIcon.classList.remove("is-ready");
+    this.el.playerTime.textContent = "00:00 / 00:00";
+    this.el.scrubberFill.style.width = "0%";
+    this.el.waveformBars.hidden = true;
+    this.el.waveformCanvas.hidden = false;
+    this.el.outputNote.textContent = "Generating audio locally in your browser…";
 
     this.player.reset();
-    this.el.btnGenerate.classList.add("is-loading");
     this.el.btnGenerate.disabled = true;
-    this.el.btnGenerate.querySelector(".btn-text").textContent = "Generating…";
+    this.el.generateLabel.textContent = "Generating…";
     this.el.btnStop.hidden = false;
     this.el.btnRecord.disabled = true;
     this.el.dropzone.classList.add("is-disabled");
+    this.el.voiceList.classList.add("is-disabled");
 
-    const voice = this.el.voiceSelect.value || this.activeVoice;
-    this.worker.postMessage({ type: "generate", data: { text, voice } });
+    this.worker.postMessage({ type: "generate", data: { text, voice: this.activeVoice } });
   }
 
   stop() {
@@ -921,6 +972,8 @@ class VoiceStudio {
     this.worker.postMessage({ type: "stop" });
     this.player?.reset();
     this.buildDownloadBlob();
+    this.el.waveformCanvas.hidden = true;
+    this.el.waveformBars.hidden = false;
     this.setBusyControls(false);
     this.syncButtons();
   }
@@ -931,43 +984,47 @@ class VoiceStudio {
     this.currentChunks.push(pcm);
     this.player?.playAudio(pcm);
 
-    if (metrics?.isFirst) {
-      const ttfbMs = Math.round(performance.now() - this.generationStartTime);
-      this.el.statTTFB.textContent = `${ttfbMs}ms`;
-    }
-
     if (metrics?.genTimeSec > 0 && metrics?.chunkDuration > 0 && !metrics?.isSilence) {
       const rtf = metrics.chunkDuration / metrics.genTimeSec;
       this.rtfMovingAvg = this.rtfMovingAvg === 0 ? rtf : this.rtfMovingAvg * 0.7 + rtf * 0.3;
-      this.el.statRTFx.textContent = `${this.rtfMovingAvg.toFixed(1)}x`;
     }
   }
 
   handleStreamEnd() {
     this.isGenerating = false;
     this.buildDownloadBlob();
+    this.finalizePlayback();
 
     const isRunning = this.audioContext && this.audioContext.state === "running";
     const status = this.player?.getPlaybackStatus();
     if (isRunning && status && status.worklet.bufferLevelSamples > 0) {
       this.player.notifyStreamEnded();
-      this.deferStreamEnd = true;
-      // Guarantee UI finalizes even if worklet completion event doesn't fire
-      const waitMs = Math.min(3500, Math.max(800, Math.round(status.worklet.bufferLevelMs) + 400));
-      this.finalizeTimer = setTimeout(() => {
-        if (this.deferStreamEnd) {
-          this.deferStreamEnd = false;
-          this.finalizePlayback();
-        }
-      }, waitMs);
-    } else {
-      this.finalizePlayback();
     }
   }
 
   finalizePlayback() {
+    this.el.waveformCanvas.hidden = true;
+    this.el.waveformBars.hidden = false;
     this.setBusyControls(false);
     this.syncButtons();
+  }
+
+  computePeaks(samples, numBars) {
+    const blockSize = Math.max(1, Math.floor(samples.length / numBars));
+    const raw = [];
+    let maxPeak = 0.001;
+    for (let i = 0; i < numBars; i++) {
+      const start = i * blockSize;
+      const end = Math.min(samples.length, start + blockSize);
+      let sum = 0;
+      for (let j = start; j < end; j++) {
+        sum += Math.abs(samples[j]);
+      }
+      const avg = end > start ? sum / (end - start) : 0;
+      raw.push(avg);
+      if (avg > maxPeak) maxPeak = avg;
+    }
+    return raw.map((v) => v / maxPeak);
   }
 
   buildDownloadBlob() {
@@ -980,16 +1037,57 @@ class VoiceStudio {
       offset += chunk.length;
     }
 
-    const durationSec = merged.length / SAMPLE_RATE;
+    this.lastAudioDuration = merged.length / SAMPLE_RATE;
+    const peaks = this.computePeaks(merged, WAVE_BAR_COUNT);
+    this.buildWaveformBars(peaks);
+
     const wavBuffer = this.float32ToWav(merged, SAMPLE_RATE);
     if (this.lastAudioUrl) URL.revokeObjectURL(this.lastAudioUrl);
     this.lastAudioUrl = URL.createObjectURL(new Blob([wavBuffer], { type: "audio/wav" }));
 
     this.el.outputAudio.src = this.lastAudioUrl;
-    this.el.outputPlayer.hidden = false;
+    this.el.btnPlayOutput.disabled = false;
     this.el.btnDownload.disabled = false;
-    this.el.statDuration.textContent = `${durationSec.toFixed(1)}s`;
-    this.el.outputNote.textContent = `Ready · ${durationSec.toFixed(1)}s · 24 kHz 16-bit mono WAV`;
+    this.el.deckStatusIcon.classList.add("is-ready");
+    this.el.playerTime.textContent = `00:00 / ${formatTimecode(this.lastAudioDuration)}`;
+    this.el.scrubberFill.style.width = "0%";
+    const speedInfo = this.rtfMovingAvg > 0 ? ` · ${this.rtfMovingAvg.toFixed(1)}x` : "";
+    this.el.outputNote.textContent = `Ready to use in campaign reels (${this.lastAudioDuration.toFixed(1)}s${speedInfo})`;
+  }
+
+  toggleOutputPlayback() {
+    if (!this.el.outputAudio.src) return;
+    if (this.el.outputAudio.paused) {
+      this.el.outputAudio.play().catch(() => {});
+    } else {
+      this.el.outputAudio.pause();
+    }
+  }
+
+  seekOutput(e) {
+    const duration = this.el.outputAudio.duration || this.lastAudioDuration;
+    if (!duration || !this.el.outputAudio.src) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    this.el.outputAudio.currentTime = ratio * duration;
+    this.updateOutputProgress(ratio);
+  }
+
+  updateOutputProgress(forcedRatio = null) {
+    const duration = Number.isFinite(this.el.outputAudio.duration) && this.el.outputAudio.duration > 0
+      ? this.el.outputAudio.duration
+      : this.lastAudioDuration;
+    const current = forcedRatio !== null ? forcedRatio * duration : this.el.outputAudio.currentTime;
+    const ratio = forcedRatio !== null ? forcedRatio : duration > 0 ? Math.min(1, current / duration) : 0;
+
+    this.el.scrubberFill.style.width = `${(ratio * 100).toFixed(1)}%`;
+    this.el.scrubber.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
+    this.el.playerTime.textContent = `${formatTimecode(current)} / ${formatTimecode(duration)}`;
+
+    const playedCount = Math.round(ratio * this.waveBars.length);
+    for (let i = 0; i < this.waveBars.length; i++) {
+      this.waveBars[i].classList.toggle("is-played", i < playedCount);
+    }
   }
 
   downloadAudio() {
@@ -1006,13 +1104,13 @@ class VoiceStudio {
   float32ToWav(samples, sampleRate) {
     const buffer = new ArrayBuffer(44 + samples.length * 2);
     const view = new DataView(buffer);
-    const writeStr = (offset, str) => {
-      for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+    const w = (o, s) => {
+      for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i));
     };
-    writeStr(0, "RIFF");
+    w(0, "RIFF");
     view.setUint32(4, 36 + samples.length * 2, true);
-    writeStr(8, "WAVE");
-    writeStr(12, "fmt ");
+    w(8, "WAVE");
+    w(12, "fmt ");
     view.setUint32(16, 16, true);
     view.setUint16(20, 1, true);
     view.setUint16(22, 1, true);
@@ -1020,7 +1118,7 @@ class VoiceStudio {
     view.setUint32(28, sampleRate * 2, true);
     view.setUint16(32, 2, true);
     view.setUint16(34, 16, true);
-    writeStr(36, "data");
+    w(36, "data");
     view.setUint32(40, samples.length * 2, true);
     for (let i = 0; i < samples.length; i++) {
       const s = Math.max(-1, Math.min(1, samples[i]));
@@ -1029,28 +1127,25 @@ class VoiceStudio {
     return buffer;
   }
 
-  // ── UI Helpers ──
+  // ── UI State Helpers ──
 
-  updateScriptStats() {
+  updateScriptMetrics() {
     const text = this.el.textInput.value.trim();
     const words = text ? text.split(/\s+/).length : 0;
-    const estSec = words ? Math.max(1, Math.round((words / 145) * 60)) : 0;
-    this.el.charCount.textContent = String(this.el.textInput.value.length);
-    this.el.wordCount.textContent = String(words);
-    this.el.estDuration.textContent = `~${estSec}s`;
+    const secs = words ? Math.max(1, Math.round(words / 2.3)) : 0;
+    this.el.wordCount.textContent = `${words} ${words === 1 ? "word" : "words"}`;
+    this.el.readDuration.textContent = `~${secs}s`;
   }
 
   setBusyControls(busy) {
     const disabled = busy || !this.isWorkerReady;
     this.el.btnRecord.disabled = disabled;
-    this.el.voiceSelect.disabled = disabled;
     this.el.langSelect.disabled = disabled;
     this.el.dropzone.classList.toggle("is-disabled", disabled);
-    this.el.voiceGallery.classList.toggle("is-disabled", disabled);
+    this.el.voiceList.classList.toggle("is-disabled", disabled);
     if (!busy && !this.isGenerating) {
       this.el.btnStop.hidden = true;
-      this.el.btnGenerate.classList.remove("is-loading");
-      this.el.btnGenerate.querySelector(".btn-text").textContent = "Generate Voice-Over";
+      this.el.generateLabel.textContent = "Generate Voice-Over";
     }
   }
 
@@ -1062,10 +1157,10 @@ class VoiceStudio {
 
   updateStatus(text, state) {
     this.el.statusText.textContent = text;
-    this.el.statusDot.className = "status-pill__dot";
-    if (state === "idle") this.el.statusDot.classList.add("is-ready");
-    else if (state === "running" || state === "loading") this.el.statusDot.classList.add("is-loading");
-    else if (state === "error") this.el.statusDot.classList.add("is-error");
+    this.el.statusPill.className = "status-pill";
+    if (state === "ready" || state === "idle") this.el.statusPill.classList.add("is-ready");
+    else if (state === "running" || state === "loading") this.el.statusPill.classList.add("is-loading");
+    else if (state === "error") this.el.statusPill.classList.add("is-error");
   }
 
   setBanner(title, detail, isError = false) {
@@ -1089,10 +1184,10 @@ class VoiceStudio {
     return div.innerHTML;
   }
 
-  // ── Waveform Canvas ──
+  // ── Live Streaming Waveform Canvas ──
 
-  setupWaveform() {
-    const canvas = this.el.waveform;
+  setupLiveWaveformCanvas() {
+    const canvas = this.el.waveformCanvas;
     const ctx = canvas.getContext("2d");
     const dpr = window.devicePixelRatio || 1;
 
@@ -1103,19 +1198,19 @@ class VoiceStudio {
       canvas.height = Math.round(rect.height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-    resize();
     window.addEventListener("resize", resize);
 
     const draw = () => {
       requestAnimationFrame(draw);
+      if (canvas.hidden) return;
       const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      if (canvas.width !== Math.round(rect.width * dpr)) resize();
       const w = rect.width;
       const h = rect.height;
-      if (!w || !h) return;
       ctx.clearRect(0, 0, w, h);
 
-      // Subtle center baseline
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+      ctx.strokeStyle = "rgba(24, 24, 27, 0.14)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, h / 2);
@@ -1123,15 +1218,9 @@ class VoiceStudio {
       ctx.stroke();
 
       if (!this.player?.analyser || !this.audioContext) return;
-
       const data = this.player.getTimeDomainData();
-      const grad = ctx.createLinearGradient(0, 0, w, 0);
-      grad.addColorStop(0, "rgba(245, 196, 0, 0.2)");
-      grad.addColorStop(0.5, "rgba(245, 196, 0, 0.92)");
-      grad.addColorStop(1, "rgba(245, 196, 0, 0.2)");
-
+      ctx.strokeStyle = "#b84a30";
       ctx.lineWidth = 1.8;
-      ctx.strokeStyle = grad;
       ctx.beginPath();
       const slice = w / data.length;
       let x = 0;
