@@ -29,7 +29,7 @@
   --hairline-strong: rgba(24, 24, 27, 0.18);
 
   --font-headline: "Crimson Pro", Georgia, "Times New Roman", serif;
-  --font-body: "Lato", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body: "Lato", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --radius-sm: 6px;
@@ -1905,6 +1905,112 @@ button.status-pill[aria-expanded="true"] .status-pill__chevron {
   .gemini-replicate-row {
     flex-direction: column;
     align-items: stretch;
+  }
+}
+
+/* ── Calibration Language Toggle & One-Take Teleprompter ── */
+.cal-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cal-lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  background: var(--surface-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-full);
+  padding: 2px;
+  gap: 2px;
+}
+
+.cal-lang-btn {
+  border: none;
+  background: transparent;
+  color: var(--on-surface-muted);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: background 120ms ease-out, color 120ms ease-out;
+  white-space: nowrap;
+}
+
+.cal-lang-btn:hover {
+  color: var(--on-surface);
+}
+
+.cal-lang-btn.is-active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.rec-prompt-box {
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-card);
+  border: 1px solid var(--hairline-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rec-phase-badge {
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 9px;
+  border-radius: var(--radius-full);
+  background: var(--primary-muted);
+  color: var(--on-primary-muted);
+}
+
+.rec-prompt-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--on-surface);
+}
+
+.rec-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.btn-next-phase {
+  flex: 1.4;
+}
+
+.rec-actions .btn-recording-stop {
+  flex: 1;
+  width: auto;
+}
+
+.consent-onetake-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--on-surface-muted);
+}
+
+.consent-onetake-note strong {
+  color: var(--on-surface);
+}
+
+@media (max-width: 640px) {
+  .rec-actions {
+    flex-direction: column;
+  }
+
+  .rec-actions .btn-recording-stop,
+  .btn-next-phase {
+    width: 100%;
+    flex: none;
   }
 }
 

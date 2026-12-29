@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;500;600&family=Lato:wght@400;700&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;500;600&family=Lato:wght@400;700&family=Noto+Sans+Bengali:wght@400;600;700&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -142,13 +142,19 @@
                 Thank You
               </button>
             </div>
-            <button type="button" class="copy-btn" id="btn-copy-prompt" title="Copy calibration script">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="9" y="9" width="13" height="13" rx="2" />
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-              </svg>
-              <span>Copy</span>
-            </button>
+            <div class="cal-top-actions">
+              <div class="cal-lang-toggle" role="group" aria-label="Recording script language">
+                <button type="button" class="cal-lang-btn is-active" data-cal-lang="en" aria-pressed="true">EN</button>
+                <button type="button" class="cal-lang-btn" data-cal-lang="bn" aria-pressed="false">বাংলা</button>
+              </div>
+              <button type="button" class="copy-btn" id="btn-copy-prompt" title="Copy calibration script">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+                <span>Copy</span>
+              </button>
+            </div>
           </div>
 
           <div role="tabpanel" id="panel-warm" aria-labelledby="tab-warm" class="cal-panel">
@@ -180,7 +186,7 @@
               <line x1="12" y1="19" x2="12" y2="22" />
             </svg>
             <span class="capture-tile__label">Record in Browser</span>
-            <span class="capture-tile__sub">Use microphone</span>
+            <span class="capture-tile__sub" id="btn-record-sub">Use microphone</span>
           </button>
 
           <label class="capture-tile is-dashed is-disabled" id="dropzone" for="file-upload" tabindex="0">
@@ -201,39 +207,43 @@
           <div class="recording-panel__top">
             <div class="recording-panel__status">
               <span class="recording-dot" aria-hidden="true"></span>
-              <span>Listening to Microphone</span>
+              <span id="rec-status-label">Listening to Microphone</span>
             </div>
             <span class="recording-panel__timer" id="rec-timer">00:00 / 00:20</span>
           </div>
 
+          <div class="rec-prompt-box" id="rec-prompt-box" hidden>
+            <span class="rec-phase-badge" id="rec-phase-badge">Part 1 of 2 · Read consent phrase verbatim</span>
+            <p class="rec-prompt-text" id="rec-prompt-text"></p>
+          </div>
+
           <div class="live-meter" id="live-meter" aria-hidden="true"></div>
 
-          <button type="button" class="btn btn-recording-stop" id="btn-stop-record">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" />
-              <rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" />
-            </svg>
-            <span>Stop Recording</span>
-          </button>
+          <div class="rec-actions">
+            <button type="button" class="btn btn-primary btn-next-phase" id="btn-next-phase" hidden>
+              <span>Next: Read Appeal →</span>
+            </button>
+            <button type="button" class="btn btn-recording-stop" id="btn-stop-record">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" />
+              </svg>
+              <span id="btn-stop-record-label">Stop Recording</span>
+            </button>
+          </div>
         </section>
 
         <!-- Gemini Voice Replication Consent Checklist (Gemini mode only) -->
         <section class="gemini-consent-box" id="gemini-consent-box" hidden aria-label="Gemini voice replication consent">
           <div class="gemini-consent-box__header">
             <h3 class="gemini-consent-box__title">Gemini Voice Replication</h3>
-            <span class="gemini-consent-box__badge">2 clips required</span>
+            <span class="gemini-consent-box__badge">1-take or 2 clips</span>
           </div>
+
+          <p class="consent-onetake-note" id="consent-lang-note">Tap <strong>Record in Browser</strong> above to capture both clips in one continuous take on the same mic — automatically split for Google’s check. Switch <strong>EN / বাংলা</strong> above to read in Bengali.</p>
 
           <div class="consent-step">
             <span class="consent-step__num">1</span>
-            <div class="consent-step__body">
-              <span class="consent-step__label">Reference speech (10–30s)</span>
-              <span class="consent-step__status" id="gemini-ref-status">Record or upload above</span>
-            </div>
-          </div>
-
-          <div class="consent-step">
-            <span class="consent-step__num">2</span>
             <div class="consent-step__body">
               <div class="consent-step__head">
                 <span class="consent-step__label">Consent phrase (same mic &amp; room)</span>
@@ -241,13 +251,21 @@
               </div>
               <blockquote class="consent-quote" id="consent-phrase-text">I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.</blockquote>
               <div class="consent-actions">
-                <button type="button" class="btn btn-sm btn-cancel" id="btn-record-consent">Record Consent</button>
+                <button type="button" class="btn btn-sm btn-cancel" id="btn-record-consent">Re-record Consent</button>
                 <label class="btn btn-sm btn-cancel consent-upload-btn" for="consent-file-upload">
                   <input type="file" id="consent-file-upload" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm,.flac,.aac" hidden />
                   Upload Consent
                 </label>
                 <span class="consent-step__status" id="gemini-consent-status">Not recorded</span>
               </div>
+            </div>
+          </div>
+
+          <div class="consent-step">
+            <span class="consent-step__num">2</span>
+            <div class="consent-step__body">
+              <span class="consent-step__label">Reference speech (10–25s)</span>
+              <span class="consent-step__status" id="gemini-ref-status">Record or upload above</span>
             </div>
           </div>
 
@@ -309,6 +327,7 @@
           <button type="button" data-template="appeal" class="tpl-chip is-selected">30s Appeal</button>
           <button type="button" data-template="impact" class="tpl-chip">Impact Update</button>
           <button type="button" data-template="cta" class="tpl-chip">Donation CTA</button>
+          <button type="button" data-template="appeal_bn" class="tpl-chip">বাংলা আবেদন</button>
         </div>
 
         <!-- Delivery Style Direction (Gemini 3.8 Flash TTS only) -->
@@ -317,8 +336,9 @@
             <label for="style-input" class="style-row__label">Delivery style</label>
             <div class="style-chips" role="group" aria-label="Delivery style presets">
               <button type="button" class="style-chip is-selected" data-style="Warm, empathetic British charity narrator, natural conversational pacing">Warm Appeal</button>
+              <button type="button" class="style-chip" data-style="Warm, heartfelt Bangladeshi-accented English charity narrator, clear pronunciation, gentle conversational pacing">Bangladeshi EN</button>
+              <button type="button" class="style-chip" data-style="Warm, heartfelt Bangladeshi Bengali charity narrator, natural emotional cadence, clear pacing">বাংলা (Bengali)</button>
               <button type="button" class="style-chip" data-style="Urgent yet sincere humanitarian narrator, measured calm authority">Urgent &amp; Sincere</button>
-              <button type="button" class="style-chip" data-style="Grateful, gentle, hopeful storyteller with soft warmth">Grateful &amp; Calm</button>
             </div>
           </div>
           <input type="text" id="style-input" class="text-input text-input--sm" value="Warm, empathetic British charity narrator, natural conversational pacing" placeholder="Describe tone & pacing (never read aloud)…" maxlength="280" />

@@ -33,6 +33,35 @@ const SCRIPT_TEMPLATES = {
     "Last month, ninety-four donors like you funded school kits and warm coats for every child in the Valley Primary School. Attendance rose by forty percent in just three weeks. Thank you for turning compassion into something children can carry to class every morning.",
   cta:
     "Every dollar matched tonight doubles your impact for families rebuilding after the floods. Take sixty seconds to share this campaign or chip in ten dollars right now.",
+  appeal_bn:
+    "আজকের প্রতিটি ছোট দান পরিষ্কার পানির ব্যবস্থা আমাদের গ্রামের পরিবারগুলোর আরও কাছাকাছি নিয়ে আসছে। আপনার সামান্য সহায়তায় একটি পরিবার সারা বছর নিরাপদ পানীয় জল পাবে। অনুগ্রহ করে নিচের লিঙ্কে ট্যাপ করে আমাদের পাশে দাঁড়ান।",
+};
+
+const CONSENT_PHRASES = {
+  en: "I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.",
+  bn: "আমি এই ভয়েসের মালিক এবং আমি একটি সিন্থেটিক ভয়েস মডেল তৈরি করতে এই ভয়েস ব্যবহার করে Google-এর সাথে সম্মতি দিচ্ছি।",
+};
+
+const CALIBRATION_TAB_LABELS = {
+  en: { warm: "Warm Appeal", urgent: "Urgent Need", thanks: "Thank You" },
+  bn: { warm: "আন্তরিক আবেদন", urgent: "জরুরি সহায়তা", thanks: "কৃতজ্ঞতা" },
+};
+
+const CALIBRATION_SCRIPTS = {
+  en: {
+    warm: "Every single contribution brings clean water closer to families who have walked miles for it today. When we come together with open hands, small gifts turn into lasting change. Thank you for standing beside our community when it matters most.",
+    urgent:
+      "Winter storms have displaced hundreds of families across the valley this week. Our mobile clinics need emergency medical supplies and warm blankets before Friday. Please give what you can tonight so no neighbor is left waiting.",
+    thanks:
+      "Because of your generosity last month, three neighborhood classrooms now have reliable electricity and books. Every meal served and every lesson taught carries your kindness forward. From all of us on the ground, thank you.",
+  },
+  bn: {
+    warm: "আপনার প্রতিটি ছোট অনুদান আজ পরিষ্কার পানির ব্যবস্থা অনেক পরিবারের আরও কাছাকাছি নিয়ে আসছে। আমরা সবাই মিলে হাত বাড়ালে সামান্য সাহায্যও স্থায়ী পরিবর্তন আনতে পারে। কঠিন সময়ে আমাদের পাশে থাকার জন্য আন্তরিক ধন্যবাদ।",
+    urgent:
+      "এই সপ্তাহের ঝড় ও বন্যায় বহু পরিবার ঘরছাড়া হয়ে পড়েছে। শুক্রবারের আগেই আমাদের ভ্রাম্যমাণ ক্লিনিকে জরুরি ওষুধ এবং গরম কম্বল প্রয়োজন। অনুগ্রহ করে আজই আপনার সামর্থ্য অনুযায়ী সাহায্য করুন যেন কেউ অপেক্ষায় না থাকে।",
+    thanks:
+      "গত মাসে আপনার উদার সহযোগিতার কারণে তিনটি শ্রেণিকক্ষে আজ বিদ্যুৎ ও বই পৌঁছেছে। প্রতিটি শিশুর হাসি ও প্রতিটি খাবার আপনার ভালোবাসাকে এগিয়ে নিয়ে যাচ্ছে। আমাদের সবার পক্ষ থেকে আপনাকে অসংখ্য ধন্যবাদ।",
+  },
 };
 
 const VOICE_PERSONAS = {
@@ -115,7 +144,11 @@ class VoiceStudio {
     this.authUnsub = null;
 
     // Recording & live mic meter
-    this.recordingTarget = "reference"; // "reference" | "consent"
+    this.calLang = "en";
+    this.activeCalTab = "warm";
+    this.recordingTarget = "reference"; // "reference" | "consent" | "combined_consent" | "combined_reference"
+    this.advancingToReference = false;
+    this.cancellingCombined = false;
     this.mediaRecorder = null;
     this.recordedChunks = [];
     this.recordingTimer = null;
@@ -192,13 +225,20 @@ class VoiceStudio {
       btnCopyPrompt: document.getElementById("btn-copy-prompt"),
       inputControls: document.getElementById("input-controls"),
       btnRecord: document.getElementById("btn-record"),
+      btnRecordSub: document.getElementById("btn-record-sub"),
       dropzone: document.getElementById("dropzone"),
       fileUpload: document.getElementById("file-upload"),
 
       recordingPanel: document.getElementById("recording-panel"),
+      recStatusLabel: document.getElementById("rec-status-label"),
       recTimer: document.getElementById("rec-timer"),
+      recPromptBox: document.getElementById("rec-prompt-box"),
+      recPhaseBadge: document.getElementById("rec-phase-badge"),
+      recPromptText: document.getElementById("rec-prompt-text"),
       liveMeter: document.getElementById("live-meter"),
+      btnNextPhase: document.getElementById("btn-next-phase"),
       btnStopRecord: document.getElementById("btn-stop-record"),
+      btnStopRecordLabel: document.getElementById("btn-stop-record-label"),
 
       geminiConsentBox: document.getElementById("gemini-consent-box"),
       geminiRefStatus: document.getElementById("gemini-ref-status"),
@@ -392,6 +432,7 @@ class VoiceStudio {
     const panels = document.querySelectorAll(".cal-panel");
     tabs.forEach((tab) => {
       tab.addEventListener("click", () => {
+        this.activeCalTab = tab.dataset.prompt || "warm";
         tabs.forEach((t) => {
           const active = t === tab;
           t.classList.toggle("is-active", active);
@@ -403,6 +444,13 @@ class VoiceStudio {
           if (match) p.removeAttribute("hidden");
           else p.setAttribute("hidden", "");
         });
+      });
+    });
+
+    // Calibration language toggle (EN / বাংলা)
+    document.querySelectorAll(".cal-lang-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.setCalibrationLanguage(btn.dataset.calLang === "bn" ? "bn" : "en");
       });
     });
 
@@ -440,8 +488,9 @@ class VoiceStudio {
     });
     this.el.btnGeminiReplicate.addEventListener("click", () => this.createGeminiReplicatedVoice());
 
-    // Record & upload (reference clip)
+    // Record & upload (one-take combined in Gemini mode, single clip otherwise)
     this.el.btnRecord.addEventListener("click", () => this.startRecording("reference"));
+    this.el.btnNextPhase.addEventListener("click", () => this.advanceToReferencePhase());
     this.el.btnStopRecord.addEventListener("click", () => this.stopRecording());
     this.el.fileUpload.addEventListener("change", (e) => this.handleFileInput(e));
 
@@ -632,6 +681,7 @@ class VoiceStudio {
       this.el.step1Meta.textContent = this.colabInfo?.drive_saved
         ? "10–25s · Saved to Drive"
         : "10–25s · Colab session";
+      this.el.btnRecordSub.textContent = "Use microphone";
       this.el.footerPrivacyText.textContent =
         "Runs on your private Google Colab GPU — voices stay in your Google Drive";
       this.el.footerEngineText.textContent = `Powered by ${this.colabInfo?.engine || "Qwen3-TTS 1.7B"} · Open Source`;
@@ -639,17 +689,56 @@ class VoiceStudio {
         ? "Saved to your Google Drive (VoiceStudioVoices)."
         : "Saved for the duration of this Colab session.";
     } else if (m === "gemini") {
-      this.el.step1Meta.textContent = "10–30s + Consent";
+      this.el.step1Meta.textContent = "1-take · Consent + speech";
+      this.el.btnRecordSub.textContent = "One-take consent + speech";
       this.el.footerPrivacyText.textContent =
         "Powered via your Cloud Run backend — API key stays server-side";
       this.el.footerEngineText.textContent = "Powered by Google Gemini 3.8 Flash TTS";
       this.el.saveVoiceDesc.textContent = "Stored locally in your browser.";
     } else {
       this.el.step1Meta.textContent = "10–15s clean sample";
+      this.el.btnRecordSub.textContent = "Use microphone";
       this.el.footerPrivacyText.textContent =
         "Runs 100% in your browser — voice clips never leave your device";
       this.el.footerEngineText.textContent = "Powered by Kyutai Pocket TTS · Open Source";
       this.el.saveVoiceDesc.textContent = "Stored locally in your browser. Never uploaded.";
+    }
+  }
+
+  setCalibrationLanguage(lang) {
+    this.calLang = lang === "bn" ? "bn" : "en";
+    document.querySelectorAll(".cal-lang-btn").forEach((btn) => {
+      const active = btn.dataset.calLang === this.calLang;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+
+    const labels = CALIBRATION_TAB_LABELS[this.calLang];
+    const scripts = CALIBRATION_SCRIPTS[this.calLang];
+    const tabWarm = document.getElementById("tab-warm");
+    const tabUrgent = document.getElementById("tab-urgent");
+    const tabThanks = document.getElementById("tab-thanks");
+    if (tabWarm) tabWarm.textContent = labels.warm;
+    if (tabUrgent) tabUrgent.textContent = labels.urgent;
+    if (tabThanks) tabThanks.textContent = labels.thanks;
+
+    const pWarm = document.querySelector("#panel-warm p");
+    const pUrgent = document.querySelector("#panel-urgent p");
+    const pThanks = document.querySelector("#panel-thanks p");
+    if (pWarm) pWarm.textContent = `“${scripts.warm}”`;
+    if (pUrgent) pUrgent.textContent = `“${scripts.urgent}”`;
+    if (pThanks) pThanks.textContent = `“${scripts.thanks}”`;
+
+    if (this.el.consentPhraseText) {
+      this.el.consentPhraseText.textContent = CONSENT_PHRASES[this.calLang];
+    }
+
+    const hintEl = document.getElementById("calibration-hint-text");
+    if (hintEl) {
+      hintEl.textContent =
+        this.calLang === "bn"
+          ? "শান্ত ঘরে স্বাভাবিকভাবে ১০–১৫ সেকেন্ড পড়ুন"
+          : "Read naturally for 10–15s in a quiet room";
     }
   }
 
@@ -1109,13 +1198,151 @@ class VoiceStudio {
     };
   }
 
-  // ── Microphone Recording ──
+  // ── Microphone Recording (with One-Take Combined Mode for Gemini) ──
+
+  getActiveCalibrationScript() {
+    const scripts = CALIBRATION_SCRIPTS[this.calLang] || CALIBRATION_SCRIPTS.en;
+    return scripts[this.activeCalTab] || scripts.warm;
+  }
+
+  configureRecordingPromptUI() {
+    const target = this.recordingTarget;
+    if (target === "combined_consent") {
+      this.el.recStatusLabel.textContent = "Recording Part 1 of 2";
+      this.el.recPromptBox.hidden = false;
+      this.el.recPhaseBadge.textContent =
+        this.calLang === "bn"
+          ? "Part 1 of 2 · বাংলা সম্মতি বাক্যটি হুবহু পড়ুন"
+          : "Part 1 of 2 · Read consent phrase verbatim";
+      this.el.recPromptText.textContent = CONSENT_PHRASES[this.calLang];
+      this.el.btnNextPhase.hidden = false;
+      this.el.btnStopRecordLabel.textContent = "Cancel";
+    } else if (target === "combined_reference") {
+      this.el.recStatusLabel.textContent = "Recording Part 2 of 2";
+      this.el.recPromptBox.hidden = false;
+      this.el.recPhaseBadge.textContent =
+        this.calLang === "bn"
+          ? "Part 2 of 2 · এবার স্বাভাবিকভাবে পড়ুন (১০–২৫ সেকেন্ড)"
+          : "Part 2 of 2 · Now read naturally (10–25s)";
+      this.el.recPromptText.textContent = this.getActiveCalibrationScript();
+      this.el.btnNextPhase.hidden = true;
+      this.el.btnStopRecordLabel.textContent = "Finish Recording";
+    } else if (target === "consent") {
+      this.el.recStatusLabel.textContent = "Recording Consent Phrase";
+      this.el.recPromptBox.hidden = false;
+      this.el.recPhaseBadge.textContent =
+        this.calLang === "bn"
+          ? "সম্মতি বাক্যটি হুবহু পড়ুন"
+          : "Read consent phrase verbatim";
+      this.el.recPromptText.textContent = CONSENT_PHRASES[this.calLang];
+      this.el.btnNextPhase.hidden = true;
+      this.el.btnStopRecordLabel.textContent = "Stop Recording";
+    } else {
+      this.el.recStatusLabel.textContent = "Listening to Microphone";
+      this.el.recPromptBox.hidden = true;
+      this.el.btnNextPhase.hidden = true;
+      this.el.btnStopRecordLabel.textContent = "Stop Recording";
+    }
+  }
+
+  startPhaseTimer() {
+    clearInterval(this.recordingTimer);
+    this.recordingSeconds = 0;
+    this.el.recTimer.textContent = `00:00 / ${formatTimecode(this.recordingMaxSeconds)}`;
+    this.recordingTimer = setInterval(() => {
+      this.recordingSeconds += 1;
+      this.el.recTimer.textContent = `${formatTimecode(this.recordingSeconds)} / ${formatTimecode(this.recordingMaxSeconds)}`;
+      if (this.recordingSeconds >= this.recordingMaxSeconds) {
+        if (this.recordingTarget === "combined_consent") {
+          this.advanceToReferencePhase();
+        } else {
+          this.stopRecording();
+        }
+      }
+    }, 1000);
+  }
+
+  createMediaRecorderForStream(stream) {
+    const mimeType = this.getSupportedMime();
+    const rec = mimeType
+      ? new MediaRecorder(stream, { mimeType })
+      : new MediaRecorder(stream);
+    rec.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) this.recordedChunks.push(e.data);
+    };
+    rec.onstop = async () => {
+      const finishedTarget = this.recordingTarget;
+      const advancing = this.advancingToReference;
+      const cancelling = this.cancellingCombined;
+      this.advancingToReference = false;
+      this.cancellingCombined = false;
+
+      const blobType = rec.mimeType || "audio/webm";
+      const blob = new Blob(this.recordedChunks, { type: blobType });
+      this.recordedChunks = [];
+
+      if (advancing && this.micStream) {
+        // Keep mic stream + meter alive so Phase 2 uses the exact same mic/room
+        this.recordingTarget = "combined_reference";
+        this.recordingMaxSeconds = CLOUD_MAX_CLONE_SECONDS;
+        this.configureRecordingPromptUI();
+        this.mediaRecorder = this.createMediaRecorderForStream(this.micStream);
+        this.mediaRecorder.start(100);
+        this.startPhaseTimer();
+
+        if (blob.size > 0) {
+          this.processGeminiConsentClip(blob, "consent recording", { skipBusyToggle: true });
+        }
+        return;
+      }
+
+      this.teardownMicMeter();
+      if (this.micStream) {
+        this.micStream.getTracks().forEach((t) => t.stop());
+        this.micStream = null;
+      }
+      clearInterval(this.recordingTimer);
+      this.el.recordingPanel.hidden = true;
+      this.el.recPromptBox.hidden = true;
+      this.el.btnNextPhase.hidden = true;
+      this.el.inputControls.hidden = false;
+
+      if (cancelling) {
+        this.setCloneStatus("Recording cancelled.", "");
+        return;
+      }
+
+      if (blob.size === 0) {
+        this.setCloneStatus("Recording was empty — please try again.", "error");
+        return;
+      }
+      if (finishedTarget === "consent") {
+        await this.processGeminiConsentClip(blob, "recorded consent");
+      } else if (finishedTarget === "combined_reference") {
+        await this.processVoiceClip(blob, "recorded clip");
+        if (this.geminiRefWavBlob && this.geminiConsentWavBlob && this.el.geminiVoiceName) {
+          this.el.geminiVoiceName.focus();
+        }
+      } else {
+        await this.processVoiceClip(blob, "recorded clip");
+      }
+    };
+    return rec;
+  }
 
   async startRecording(target = "reference") {
     if (!this.isEngineReady() || this.isGenerating || this.isEncoding) return;
 
-    this.recordingTarget = target;
-    this.recordingMaxSeconds = target === "consent" ? CONSENT_MAX_SECONDS : this.getMaxCloneSeconds();
+    // In Gemini mode, "Record in Browser" automatically guides through a 1-take consent + speech session
+    if (this.engineMode === "gemini" && target === "reference") {
+      this.recordingTarget = "combined_consent";
+      this.recordingMaxSeconds = CONSENT_MAX_SECONDS;
+    } else {
+      this.recordingTarget = target;
+      this.recordingMaxSeconds = target === "consent" ? CONSENT_MAX_SECONDS : this.getMaxCloneSeconds();
+    }
+    this.advancingToReference = false;
+    this.cancellingCombined = false;
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -1128,62 +1355,38 @@ class VoiceStudio {
       });
       this.micStream = stream;
       this.recordedChunks = [];
-      this.recordingSeconds = 0;
-
-      const mimeType = this.getSupportedMime();
-      this.mediaRecorder = mimeType
-        ? new MediaRecorder(stream, { mimeType })
-        : new MediaRecorder(stream);
-
-      this.mediaRecorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) this.recordedChunks.push(e.data);
-      };
-
-      this.mediaRecorder.onstop = async () => {
-        this.teardownMicMeter();
-        if (this.micStream) {
-          this.micStream.getTracks().forEach((t) => t.stop());
-          this.micStream = null;
-        }
-        clearInterval(this.recordingTimer);
-        this.el.recordingPanel.hidden = true;
-        this.el.inputControls.hidden = false;
-
-        const blobType = this.mediaRecorder?.mimeType || "audio/webm";
-        const blob = new Blob(this.recordedChunks, { type: blobType });
-        if (blob.size === 0) {
-          this.setCloneStatus("Recording was empty — please try again.", "error");
-          return;
-        }
-        if (this.recordingTarget === "consent") {
-          await this.processGeminiConsentClip(blob, "recorded consent");
-        } else {
-          await this.processVoiceClip(blob, "recorded clip");
-        }
-      };
+      this.mediaRecorder = this.createMediaRecorderForStream(stream);
 
       this.el.inputControls.hidden = true;
       this.el.recordingPanel.hidden = false;
-      this.el.recTimer.textContent = `00:00 / ${formatTimecode(this.recordingMaxSeconds)}`;
+      this.configureRecordingPromptUI();
       this.startMicMeter(stream);
       this.mediaRecorder.start(100);
-
-      this.recordingTimer = setInterval(() => {
-        this.recordingSeconds += 1;
-        this.el.recTimer.textContent = `${formatTimecode(this.recordingSeconds)} / ${formatTimecode(this.recordingMaxSeconds)}`;
-        if (this.recordingSeconds >= this.recordingMaxSeconds) {
-          this.stopRecording();
-        }
-      }, 1000);
+      this.startPhaseTimer();
     } catch (err) {
       this.setCloneStatus(`Microphone unavailable: ${err.message}`, "error");
     }
   }
 
-  stopRecording() {
-    if (this.mediaRecorder && this.mediaRecorder.state === "recording") {
-      this.mediaRecorder.stop();
+  advanceToReferencePhase() {
+    if (
+      this.recordingTarget !== "combined_consent" ||
+      !this.mediaRecorder ||
+      this.mediaRecorder.state !== "recording"
+    ) {
+      return;
     }
+    this.advancingToReference = true;
+    clearInterval(this.recordingTimer);
+    this.mediaRecorder.stop();
+  }
+
+  stopRecording() {
+    if (!this.mediaRecorder || this.mediaRecorder.state !== "recording") return;
+    if (this.recordingTarget === "combined_consent") {
+      this.cancellingCombined = true;
+    }
+    this.mediaRecorder.stop();
   }
 
   startMicMeter(stream) {
@@ -1311,9 +1514,11 @@ class VoiceStudio {
     }
   }
 
-  async processGeminiConsentClip(blob, label) {
-    this.isEncoding = true;
-    this.setBusyControls(true);
+  async processGeminiConsentClip(blob, label, { skipBusyToggle = false } = {}) {
+    if (!skipBusyToggle) {
+      this.isEncoding = true;
+      this.setBusyControls(true);
+    }
     try {
       this.el.geminiConsentStatus.textContent = "Converting…";
       this.el.geminiConsentStatus.className = "consent-step__status";
@@ -1322,15 +1527,22 @@ class VoiceStudio {
       this.geminiConsentDuration = duration;
       this.el.geminiConsentStatus.textContent = `Ready (${duration.toFixed(1)}s)`;
       this.el.geminiConsentStatus.className = "consent-step__status is-ready";
-      this.setCloneStatus("Both clips ready — name the voice and click Create Replicated Voice.", "ready");
+      this.setCloneStatus(
+        this.geminiRefWavBlob
+          ? "Both clips ready — name the voice and click Create Replicated Voice."
+          : "Consent captured! Now read your natural speech sample.",
+        "ready"
+      );
     } catch (err) {
       this.el.geminiConsentStatus.textContent = `Error: ${err.message}`;
       this.el.geminiConsentStatus.className = "consent-step__status is-error";
       this.setCloneStatus(`Could not read ${label}: ${err.message}`, "error");
     } finally {
-      this.isEncoding = false;
+      if (!skipBusyToggle) {
+        this.isEncoding = false;
+        this.setBusyControls(false);
+      }
       this.syncGeminiReplicateButton();
-      this.setBusyControls(false);
       this.syncButtons();
     }
   }
