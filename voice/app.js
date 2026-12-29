@@ -1431,7 +1431,7 @@ class VoiceStudio {
       });
       const data = await res.json().catch(() => ({}));
       if (data.quota) this.renderGeminiQuota(data.quota);
-      if (res.status === 401 || res.status === 403) {
+      if (res.status === 401 || data.code === "AUTH_REQUIRED" || data.code === "AUTH_FORBIDDEN") {
         this.showAuthGate(data.error || "Sign in with an approved Google account.");
         return;
       }
@@ -1482,7 +1482,7 @@ class VoiceStudio {
 
       const data = await res.json().catch(() => ({}));
       if (data.quota) this.renderGeminiQuota(data.quota);
-      if (res.status === 401 || res.status === 403) {
+      if (res.status === 401 || data.code === "AUTH_REQUIRED" || data.code === "AUTH_FORBIDDEN") {
         this.showAuthGate(data.error || "Sign in with an approved Google account.");
         throw new Error(data.error || "Unauthorized");
       }
@@ -1523,7 +1523,7 @@ class VoiceStudio {
         signal: AbortSignal.timeout(15000),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.status === 401 || res.status === 403) {
+      if (res.status === 401 || data.code === "AUTH_REQUIRED" || data.code === "AUTH_FORBIDDEN") {
         this.showAuthGate(data.error || "Sign in with an approved Google account.");
         return;
       }
@@ -1966,7 +1966,7 @@ class VoiceStudio {
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         if (errData.quota) this.renderGeminiQuota(errData.quota);
-        if (res.status === 401 || res.status === 403) {
+        if (res.status === 401 || errData.code === "AUTH_REQUIRED" || errData.code === "AUTH_FORBIDDEN") {
           this.showAuthGate(errData.error || "Sign in with an approved Google account.");
         }
         throw new Error(errData.error || `HTTP ${res.status}`);
