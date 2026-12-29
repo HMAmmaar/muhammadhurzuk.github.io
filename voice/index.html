@@ -87,8 +87,8 @@
             <span class="engine-option__status" id="gemini-connect-status"></span>
             <span class="gemini-quota-line" id="gemini-quota-line" hidden></span>
             <div class="gemini-auth-bar" id="gemini-auth-bar" hidden>
-              <span class="gemini-user-email" id="gemini-user-email"></span>
-              <button type="button" class="copy-btn copy-btn--xs" id="btn-google-signout">Sign out</button>
+              <span class="gemini-user-email" id="gemini-auth-status">Unlocked</span>
+              <button type="button" class="copy-btn copy-btn--xs" id="btn-lock-studio">Lock</button>
             </div>
           </div>
 
@@ -460,7 +460,7 @@
     </section>
   </div>
 
-  <!-- Google Sign-In Gate Modal -->
+  <!-- Access Code Gate Modal -->
   <div class="modal-scrim" id="auth-gate-modal" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title" aria-describedby="auth-gate-desc" hidden>
     <section class="modal">
       <div class="auth-gate__icon" aria-hidden="true">
@@ -470,23 +470,29 @@
         </svg>
       </div>
       <div>
-        <h2 class="modal__title" id="auth-gate-title">Sign in to Voice Studio</h2>
-        <p class="modal__desc" id="auth-gate-desc">Use an approved Google account to continue.</p>
+        <h2 class="modal__title" id="auth-gate-title">Enter Access Code</h2>
+        <p class="modal__desc" id="auth-gate-desc">Enter the studio code to continue.</p>
       </div>
 
       <p class="auth-gate__error" id="auth-gate-error" role="alert" hidden></p>
 
-      <button type="button" class="btn btn-google" id="btn-google-signin">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
-          <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
-          <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"/>
-          <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
-        </svg>
-        <span>Sign in with Google</span>
-      </button>
-
-      <a href="#" target="_blank" rel="noopener noreferrer" class="auth-gate__open-link" id="auth-open-browser" hidden>Open in Browser to Sign In</a>
+      <form class="access-code-form" id="access-code-form" autocomplete="off">
+        <div class="access-code-field">
+          <label for="access-code-input" class="sr-only">Access code</label>
+          <input
+            type="password"
+            id="access-code-input"
+            class="text-input"
+            placeholder="Access code"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            required
+          />
+          <button type="button" class="copy-btn copy-btn--xs access-code-toggle" id="btn-toggle-code" aria-label="Show access code" aria-pressed="false">Show</button>
+        </div>
+        <button type="submit" class="btn btn-primary btn-unlock" id="btn-unlock">Unlock Studio</button>
+      </form>
 
       <button type="button" class="auth-gate__alt" id="btn-auth-switch-local">Use In-Browser or Colab instead</button>
     </section>

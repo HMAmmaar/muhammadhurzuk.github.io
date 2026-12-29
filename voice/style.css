@@ -2340,6 +2340,39 @@ button.status-pill[aria-expanded="true"] .status-pill__chevron {
   }
 }
 
+/* ── Access Code Gate Form ── */
+.access-code-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.access-code-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.access-code-field .text-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+.access-code-toggle {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+.btn-unlock {
+  width: 100%;
+  min-height: 46px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
