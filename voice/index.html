@@ -31,9 +31,74 @@
         <a href="../" class="back-link">← muhammadhurzuk.github.io</a>
       </div>
 
-      <div class="status-pill is-loading" id="engine-status-pill" role="status" aria-live="polite">
-        <span class="status-pill__dot" id="status-dot" aria-hidden="true"></span>
-        <span class="status-pill__text" id="status-text">Initializing…</span>
+      <div class="engine-control" id="engine-control">
+        <button type="button" class="status-pill is-loading" id="engine-status-pill" aria-expanded="false" aria-controls="engine-popover" aria-haspopup="true">
+          <span class="status-pill__dot" id="status-dot" aria-hidden="true"></span>
+          <span class="status-pill__text" id="status-text">Initializing…</span>
+          <svg class="status-pill__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+
+        <div class="engine-popover" id="engine-popover" role="dialog" aria-label="Voice engine settings" hidden>
+          <div class="engine-popover__header">
+            <span class="engine-popover__title">Voice Engine</span>
+            <span class="engine-popover__hint">Switch anytime to compare quality</span>
+          </div>
+
+          <!-- Option 1: Colab GPU (Qwen3-TTS) -->
+          <div class="engine-option" id="engine-opt-colab">
+            <div class="engine-option__top">
+              <div>
+                <div class="engine-option__name">Colab GPU · Qwen3-TTS 1.7B</div>
+                <div class="engine-option__desc">Open-source studio cloning. Saves voices to Google Drive.</div>
+              </div>
+              <span class="engine-option__badge" id="badge-colab" hidden>Active</span>
+            </div>
+            <div class="engine-input-row">
+              <label for="colab-url-input" class="sr-only">Colab GPU tunnel URL</label>
+              <input type="url" id="colab-url-input" class="text-input text-input--sm" placeholder="https://xxxx.trycloudflare.com" />
+              <button type="button" class="btn btn-sm btn-primary" id="btn-colab-connect">Connect</button>
+              <button type="button" class="btn btn-sm btn-cancel" id="btn-colab-disconnect" hidden>Disconnect</button>
+            </div>
+            <div class="engine-option__links">
+              <a href="https://colab.research.google.com/drive/1dIo7OXz-BzJMdEUtquPjaO0v5zt2z6J6" target="_blank" rel="noopener noreferrer" class="engine-link" id="link-colab-notebook">
+                Open Colab Notebook ↗
+              </a>
+              <span class="engine-option__status" id="colab-connect-status"></span>
+            </div>
+          </div>
+
+          <!-- Option 2: Gemini 3.8 Flash TTS -->
+          <div class="engine-option" id="engine-opt-gemini">
+            <div class="engine-option__top">
+              <div>
+                <div class="engine-option__name">Gemini 3.8 Flash TTS</div>
+                <div class="engine-option__desc">Always-on Cloud Run API with style direction &amp; consent cloning.</div>
+              </div>
+              <span class="engine-option__badge" id="badge-gemini" hidden>Active</span>
+            </div>
+            <div class="engine-input-row">
+              <label for="gemini-url-input" class="sr-only">Gemini TTS backend URL</label>
+              <input type="url" id="gemini-url-input" class="text-input text-input--sm" placeholder="Same origin or https://….run.app" />
+              <button type="button" class="btn btn-sm btn-primary" id="btn-gemini-connect">Connect</button>
+              <button type="button" class="btn btn-sm btn-cancel" id="btn-gemini-disconnect" hidden>Disconnect</button>
+            </div>
+            <span class="engine-option__status" id="gemini-connect-status"></span>
+          </div>
+
+          <!-- Option 3: In-Browser Pocket TTS -->
+          <div class="engine-option" id="engine-opt-local">
+            <div class="engine-option__top">
+              <div>
+                <div class="engine-option__name">In-Browser · Pocket TTS</div>
+                <div class="engine-option__desc">100% private local fallback. No server or GPU required.</div>
+              </div>
+              <span class="engine-option__badge" id="badge-local" hidden>Active</span>
+            </div>
+            <button type="button" class="btn btn-sm btn-cancel engine-local-btn" id="btn-use-local">Use In-Browser Engine</button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -55,7 +120,7 @@
             <span class="step-label">Step 1</span>
             <h2 class="card__title" id="step1-title">Clone a Voice</h2>
           </div>
-          <span class="card__meta">10–15s clean sample</span>
+          <span class="card__meta" id="step1-meta">10–15s clean sample</span>
         </header>
 
         <!-- Guided Calibration Card with Pill Tabs -->
@@ -147,6 +212,47 @@
           </button>
         </section>
 
+        <!-- Gemini Voice Replication Consent Checklist (Gemini mode only) -->
+        <section class="gemini-consent-box" id="gemini-consent-box" hidden aria-label="Gemini voice replication consent">
+          <div class="gemini-consent-box__header">
+            <h3 class="gemini-consent-box__title">Gemini Voice Replication</h3>
+            <span class="gemini-consent-box__badge">2 clips required</span>
+          </div>
+
+          <div class="consent-step">
+            <span class="consent-step__num">1</span>
+            <div class="consent-step__body">
+              <span class="consent-step__label">Reference speech (10–30s)</span>
+              <span class="consent-step__status" id="gemini-ref-status">Record or upload above</span>
+            </div>
+          </div>
+
+          <div class="consent-step">
+            <span class="consent-step__num">2</span>
+            <div class="consent-step__body">
+              <div class="consent-step__head">
+                <span class="consent-step__label">Consent phrase (same mic &amp; room)</span>
+                <button type="button" class="copy-btn copy-btn--xs" id="btn-copy-consent" title="Copy consent phrase">Copy</button>
+              </div>
+              <blockquote class="consent-quote" id="consent-phrase-text">I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.</blockquote>
+              <div class="consent-actions">
+                <button type="button" class="btn btn-sm btn-cancel" id="btn-record-consent">Record Consent</button>
+                <label class="btn btn-sm btn-cancel consent-upload-btn" for="consent-file-upload">
+                  <input type="file" id="consent-file-upload" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm,.flac,.aac" hidden />
+                  Upload Consent
+                </label>
+                <span class="consent-step__status" id="gemini-consent-status">Not recorded</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="gemini-replicate-row">
+            <label for="gemini-voice-name" class="sr-only">Voice name</label>
+            <input type="text" id="gemini-voice-name" class="text-input text-input--sm" placeholder="Voice name (e.g. Muhammad — Appeal)" maxlength="40" />
+            <button type="button" class="btn btn-sm btn-primary" id="btn-gemini-replicate" disabled>Create Replicated Voice</button>
+          </div>
+        </section>
+
         <!-- Inline Clone Status -->
         <div class="clone-feedback" id="clone-feedback" hidden>
           <div class="clone-feedback__row">
@@ -180,7 +286,7 @@
             <span class="voice-chip" id="active-voice-chip" title="Currently selected voice">
               Voice: <span id="active-voice-label">Alba</span>
             </span>
-            <label class="lang-select-wrap" aria-label="Language">
+            <label class="lang-select-wrap" id="lang-select-wrap" aria-label="Language">
               <select id="language-select" class="lang-select" disabled>
                 <option value="english_2026-04">EN</option>
                 <option value="spanish">ES</option>
@@ -198,6 +304,19 @@
           <button type="button" data-template="appeal" class="tpl-chip is-selected">30s Appeal</button>
           <button type="button" data-template="impact" class="tpl-chip">Impact Update</button>
           <button type="button" data-template="cta" class="tpl-chip">Donation CTA</button>
+        </div>
+
+        <!-- Delivery Style Direction (Gemini 3.8 Flash TTS only) -->
+        <div class="style-row" id="style-row" hidden>
+          <div class="style-row__top">
+            <label for="style-input" class="style-row__label">Delivery style</label>
+            <div class="style-chips" role="group" aria-label="Delivery style presets">
+              <button type="button" class="style-chip is-selected" data-style="Warm, empathetic British charity narrator, natural conversational pacing">Warm Appeal</button>
+              <button type="button" class="style-chip" data-style="Urgent yet sincere humanitarian narrator, measured calm authority">Urgent &amp; Sincere</button>
+              <button type="button" class="style-chip" data-style="Grateful, gentle, hopeful storyteller with soft warmth">Grateful &amp; Calm</button>
+            </div>
+          </div>
+          <input type="text" id="style-input" class="text-input text-input--sm" value="Warm, empathetic British charity narrator, natural conversational pacing" placeholder="Describe tone & pacing (never read aloud)…" maxlength="280" />
         </div>
 
         <!-- Script Textarea with Live Word Count & Duration -->
@@ -289,10 +408,10 @@
           <rect x="3" y="11" width="18" height="11" rx="2" />
           <path d="M7 11V7a5 5 0 0 1 10 0v4" />
         </svg>
-        <span>Runs 100% in your browser — voice clips never leave your device</span>
+        <span id="footer-privacy-text">Runs 100% in your browser — voice clips never leave your device</span>
       </div>
       <div class="footer__meta">
-        <span>Powered by Kyutai Pocket TTS · Open Source</span>
+        <span id="footer-engine-text">Powered by Kyutai Pocket TTS · Open Source</span>
         <a href="./NOTICE.txt">MIT Notices</a>
       </div>
     </footer>

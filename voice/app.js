@@ -1,7 +1,10 @@
 /**
- * Voice Studio — Client-side Charity Voice-Over Studio
+ * Voice Studio — Charity Voice-Over Studio
  * UI: Google Stitch Warm Light Editorial Design System
- * Engine: Kyutai Pocket TTS (ONNX Runtime Web) via hemanth/pocket-voice worker
+ * Engines:
+ *   1. Google Colab GPU (Qwen3-TTS 1.7B Base + Whisper + Google Drive persistence)
+ *   2. Google Gemini 3.8 Flash TTS (Cloud Run API + Voice Replication + style direction)
+ *   3. In-Browser Local Fallback (Kyutai Pocket TTS ONNX Runtime Web)
  */
 
 import { PCMPlayerWorklet as PCMPlayer } from "./PCMPlayerWorklet.js";
@@ -10,10 +13,17 @@ const SAMPLE_RATE = 24000;
 const DB_NAME = "charity-voice-studio-db";
 const DB_VERSION = 1;
 const STORE_NAME = "voices";
+const COLAB_STORAGE_KEY = "vs_colab_url";
+const GEMINI_STORAGE_KEY = "vs_gemini_url";
+const COLAB_NOTEBOOK_URL =
+  "https://colab.research.google.com/drive/1dIo7OXz-BzJMdEUtquPjaO0v5zt2z6J6";
+
 const IS_IOS =
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const MAX_CLONE_SECONDS = IS_IOS ? 10 : 20;
+const LOCAL_MAX_CLONE_SECONDS = IS_IOS ? 10 : 20;
+const CLOUD_MAX_CLONE_SECONDS = 29;
+const CONSENT_MAX_SECONDS = 15;
 const WAVE_BAR_COUNT = 26;
 
 const SCRIPT_TEMPLATES = {
@@ -50,26 +60,67 @@ function formatTimecode(sec) {
   return `${m}:${s}`;
 }
 
+function normalizeUrl(raw) {
+  const trimmed = String(raw || "").trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
+async function blobToBase64(blob) {
+  const buffer = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  const parts = [];
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, i + chunkSize);
+    parts.push(String.fromCharCode.apply(null, slice));
+  }
+  return btoa(parts.join(""));
+}
+
 class VoiceStudio {
   constructor() {
+    // Engine state: "local" | "colab" | "gemini"
+    this.engineMode = "local";
     this.worker = null;
+    this.workerInitialized = false;
     this.player = null;
     this.audioContext = null;
     this.isWorkerReady = false;
     this.isGenerating = false;
     this.isEncoding = false;
+    this.activeAbortController = null;
+
+    // Colab GPU state
+    this.colabUrl = "";
+    this.colabInfo = null;
+    this.colabVoices = [];
+    this.pendingColabWavBlob = null;
+
+    // Gemini 3.8 Flash TTS state
+    this.geminiUrl = "";
+    this.geminiInfo = null;
+    this.geminiReplicatedVoices = [];
+    this.geminiPrebuiltVoices = [];
+    this.geminiRefWavBlob = null;
+    this.geminiRefDuration = 0;
+    this.geminiConsentWavBlob = null;
+    this.geminiConsentDuration = 0;
 
     // Recording & live mic meter
+    this.recordingTarget = "reference"; // "reference" | "consent"
     this.mediaRecorder = null;
     this.recordedChunks = [];
     this.recordingTimer = null;
     this.recordingSeconds = 0;
+    this.recordingMaxSeconds = LOCAL_MAX_CLONE_SECONDS;
     this.micStream = null;
     this.micMeterCtx = null;
     this.micMeterRaf = null;
     this.meterBars = [];
 
-    // Voice library state
+    // Voice library state (local)
     this.customVoiceLoaded = false;
     this.activeVoice = "alba";
     this.activeCustomLabel = "Cloned Voice";
@@ -92,12 +143,36 @@ class VoiceStudio {
     this.waveBars = [];
 
     this.el = {
+      engineControl: document.getElementById("engine-control"),
       statusPill: document.getElementById("engine-status-pill"),
       statusText: document.getElementById("status-text"),
+      enginePopover: document.getElementById("engine-popover"),
+
+      optColab: document.getElementById("engine-opt-colab"),
+      optGemini: document.getElementById("engine-opt-gemini"),
+      optLocal: document.getElementById("engine-opt-local"),
+      badgeColab: document.getElementById("badge-colab"),
+      badgeGemini: document.getElementById("badge-gemini"),
+      badgeLocal: document.getElementById("badge-local"),
+
+      colabUrlInput: document.getElementById("colab-url-input"),
+      btnColabConnect: document.getElementById("btn-colab-connect"),
+      btnColabDisconnect: document.getElementById("btn-colab-disconnect"),
+      colabConnectStatus: document.getElementById("colab-connect-status"),
+      linkColabNotebook: document.getElementById("link-colab-notebook"),
+
+      geminiUrlInput: document.getElementById("gemini-url-input"),
+      btnGeminiConnect: document.getElementById("btn-gemini-connect"),
+      btnGeminiDisconnect: document.getElementById("btn-gemini-disconnect"),
+      geminiConnectStatus: document.getElementById("gemini-connect-status"),
+
+      btnUseLocal: document.getElementById("btn-use-local"),
+
       engineBanner: document.getElementById("engine-banner"),
       engineBannerTitle: document.getElementById("engine-banner-title"),
       engineBannerDetail: document.getElementById("engine-banner-detail"),
 
+      step1Meta: document.getElementById("step1-meta"),
       btnCopyPrompt: document.getElementById("btn-copy-prompt"),
       inputControls: document.getElementById("input-controls"),
       btnRecord: document.getElementById("btn-record"),
@@ -109,6 +184,16 @@ class VoiceStudio {
       liveMeter: document.getElementById("live-meter"),
       btnStopRecord: document.getElementById("btn-stop-record"),
 
+      geminiConsentBox: document.getElementById("gemini-consent-box"),
+      geminiRefStatus: document.getElementById("gemini-ref-status"),
+      btnCopyConsent: document.getElementById("btn-copy-consent"),
+      consentPhraseText: document.getElementById("consent-phrase-text"),
+      btnRecordConsent: document.getElementById("btn-record-consent"),
+      consentFileUpload: document.getElementById("consent-file-upload"),
+      geminiConsentStatus: document.getElementById("gemini-consent-status"),
+      geminiVoiceName: document.getElementById("gemini-voice-name"),
+      btnGeminiReplicate: document.getElementById("btn-gemini-replicate"),
+
       cloneFeedback: document.getElementById("clone-feedback"),
       cloneStatus: document.getElementById("clone-status"),
       cloneNote: document.getElementById("clone-note"),
@@ -118,7 +203,11 @@ class VoiceStudio {
       voicesCount: document.getElementById("voices-count"),
 
       activeVoiceLabel: document.getElementById("active-voice-label"),
+      langSelectWrap: document.getElementById("lang-select-wrap"),
       langSelect: document.getElementById("language-select"),
+
+      styleRow: document.getElementById("style-row"),
+      styleInput: document.getElementById("style-input"),
 
       textInput: document.getElementById("text-input"),
       wordCount: document.getElementById("word-count"),
@@ -140,7 +229,11 @@ class VoiceStudio {
       outputNote: document.getElementById("output-note"),
       btnDownload: document.getElementById("btn-download"),
 
+      footerPrivacyText: document.getElementById("footer-privacy-text"),
+      footerEngineText: document.getElementById("footer-engine-text"),
+
       saveModal: document.getElementById("save-modal"),
+      saveVoiceDesc: document.getElementById("save-voice-desc"),
       saveClose: document.getElementById("save-close"),
       saveCancel: document.getElementById("save-cancel"),
       saveConfirm: document.getElementById("save-confirm"),
@@ -152,13 +245,29 @@ class VoiceStudio {
       refAudio: document.getElementById("ref-audio"),
     };
 
+    if (this.el.linkColabNotebook) {
+      this.el.linkColabNotebook.href = COLAB_NOTEBOOK_URL;
+    }
+
     this.buildMeterBars();
     this.buildWaveformBars();
     this.updateScriptMetrics();
     this.bindEvents();
     this.setupLiveWaveformCanvas();
-    this.loadSavedVoices();
-    this.initWorker();
+    this.setEngineModeUI();
+    this.bootEngine();
+  }
+
+  isEngineReady() {
+    if (this.engineMode === "colab") return Boolean(this.colabInfo);
+    if (this.engineMode === "gemini") return Boolean(this.geminiInfo);
+    return this.isWorkerReady;
+  }
+
+  getMaxCloneSeconds() {
+    return this.engineMode === "local"
+      ? LOCAL_MAX_CLONE_SECONDS
+      : CLOUD_MAX_CLONE_SECONDS;
   }
 
   buildMeterBars() {
@@ -183,7 +292,9 @@ class VoiceStudio {
     for (let i = 0; i < WAVE_BAR_COUNT; i++) {
       const bar = document.createElement("span");
       bar.className = "waveform-bar";
-      const pct = peaks ? Math.max(18, Math.min(100, peaks[i] * 100)) : defaults[i % defaults.length];
+      const pct = peaks
+        ? Math.max(18, Math.min(100, peaks[i] * 100))
+        : defaults[i % defaults.length];
       bar.style.height = `${Math.round(pct)}%`;
       this.el.waveformBars.appendChild(bar);
       this.waveBars.push(bar);
@@ -191,6 +302,64 @@ class VoiceStudio {
   }
 
   bindEvents() {
+    // Engine popover toggle & dismissal
+    this.el.statusPill.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = this.el.enginePopover.hidden;
+      this.toggleEnginePopover(willOpen);
+    });
+    document.addEventListener("click", (e) => {
+      if (!this.el.enginePopover.hidden && !this.el.engineControl.contains(e.target)) {
+        this.toggleEnginePopover(false);
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (!this.el.enginePopover.hidden) this.toggleEnginePopover(false);
+        if (!this.el.saveModal.hidden) this.closeSaveModal();
+      }
+    });
+
+    // Engine popover actions
+    this.el.btnColabConnect.addEventListener("click", async () => {
+      const url = normalizeUrl(this.el.colabUrlInput.value);
+      if (!url) {
+        this.setEngineOptionStatus("colab", "Paste the trycloudflare.com URL first.", "error");
+        return;
+      }
+      await this.connectColab(url, { silentFallback: false });
+    });
+    this.el.btnColabDisconnect.addEventListener("click", () => {
+      sessionStorage.removeItem(COLAB_STORAGE_KEY);
+      this.colabUrl = "";
+      this.colabInfo = null;
+      this.colabVoices = [];
+      this.setEngineOptionStatus("colab", "Disconnected.", "");
+      this.switchToLocal();
+      this.toggleEnginePopover(false);
+    });
+
+    this.el.btnGeminiConnect.addEventListener("click", async () => {
+      const raw = this.el.geminiUrlInput.value.trim();
+      const url = raw ? normalizeUrl(raw) : window.location.origin;
+      await this.connectGemini(url, { silentFallback: false });
+    });
+    this.el.btnGeminiDisconnect.addEventListener("click", () => {
+      localStorage.removeItem(GEMINI_STORAGE_KEY);
+      this.geminiUrl = "";
+      this.geminiInfo = null;
+      this.geminiReplicatedVoices = [];
+      this.geminiPrebuiltVoices = [];
+      this.setEngineOptionStatus("gemini", "Disconnected.", "");
+      this.switchToLocal();
+      this.toggleEnginePopover(false);
+    });
+
+    this.el.btnUseLocal.addEventListener("click", () => {
+      this.switchToLocal();
+      this.toggleEnginePopover(false);
+    });
+
     // Calibration tabs
     const tabs = document.querySelectorAll(".cal-tab");
     const panels = document.querySelectorAll(".cal-panel");
@@ -224,15 +393,35 @@ class VoiceStudio {
       }
     });
 
-    // Record & upload
-    this.el.btnRecord.addEventListener("click", () => this.startRecording());
+    // Gemini consent controls
+    this.el.btnCopyConsent.addEventListener("click", async () => {
+      const text = this.el.consentPhraseText.textContent.trim();
+      try {
+        await navigator.clipboard.writeText(text);
+        this.el.btnCopyConsent.textContent = "Copied";
+        setTimeout(() => (this.el.btnCopyConsent.textContent = "Copy"), 1400);
+      } catch {
+        this.el.btnCopyConsent.textContent = "Select";
+      }
+    });
+    this.el.btnRecordConsent.addEventListener("click", () => this.startRecording("consent"));
+    this.el.consentFileUpload.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      await this.processGeminiConsentClip(file, file.name);
+    });
+    this.el.btnGeminiReplicate.addEventListener("click", () => this.createGeminiReplicatedVoice());
+
+    // Record & upload (reference clip)
+    this.el.btnRecord.addEventListener("click", () => this.startRecording("reference"));
     this.el.btnStopRecord.addEventListener("click", () => this.stopRecording());
     this.el.fileUpload.addEventListener("change", (e) => this.handleFileInput(e));
 
     this.el.dropzone.addEventListener("click", (e) => {
-      if (!this.isWorkerReady || this.isGenerating || this.isEncoding) {
+      if (!this.isEngineReady() || this.isGenerating || this.isEncoding) {
         e.preventDefault();
-        if (!this.isWorkerReady) {
+        if (!this.isEngineReady()) {
           this.setCloneStatus("Voice engine is still loading — please wait.", "");
         }
       }
@@ -240,14 +429,14 @@ class VoiceStudio {
     this.el.dropzone.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        if (this.isWorkerReady && !this.isGenerating && !this.isEncoding) {
+        if (this.isEngineReady() && !this.isGenerating && !this.isEncoding) {
           this.el.fileUpload.click();
         }
       }
     });
     this.el.dropzone.addEventListener("dragover", (e) => {
       e.preventDefault();
-      if (this.isWorkerReady && !this.isGenerating && !this.isEncoding) {
+      if (this.isEngineReady() && !this.isGenerating && !this.isEncoding) {
         this.el.dropzone.classList.add("is-dragover");
       }
     });
@@ -257,19 +446,28 @@ class VoiceStudio {
     this.el.dropzone.addEventListener("drop", async (e) => {
       e.preventDefault();
       this.el.dropzone.classList.remove("is-dragover");
-      if (!this.isWorkerReady || this.isGenerating || this.isEncoding) return;
+      if (!this.isEngineReady() || this.isGenerating || this.isEncoding) return;
       const file = e.dataTransfer?.files?.[0];
       if (file) await this.processVoiceClip(file, file.name);
     });
 
     this.el.btnOpenSave.addEventListener("click", () => this.openSaveModal());
 
-    // Language switch
+    // Language switch (local worker reloads model; colab just stores selected language)
     this.el.langSelect.addEventListener("change", () => {
+      if (this.engineMode !== "local") return;
       if (this.isGenerating || !this.isWorkerReady) return;
       this.setBanner("Switching language model…", "Downloading ONNX weights for the selected language.");
       this.setBusyControls(true);
       this.worker.postMessage({ type: "set_language", data: { language: this.el.langSelect.value } });
+    });
+
+    // Style preset chips (Gemini mode)
+    document.querySelectorAll(".style-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".style-chip").forEach((c) => c.classList.toggle("is-selected", c === chip));
+        this.el.styleInput.value = chip.dataset.style || "";
+      });
     });
 
     // Templates & script input
@@ -340,10 +538,205 @@ class VoiceStudio {
     });
   }
 
-  // ── Worker Lifecycle ──
+  // ── Engine Boot & Switching ──
+
+  async bootEngine() {
+    const params = new URLSearchParams(window.location.search);
+    const gpuParam = normalizeUrl(params.get("gpu") || sessionStorage.getItem(COLAB_STORAGE_KEY) || "");
+    if (gpuParam) {
+      this.el.colabUrlInput.value = gpuParam;
+      const connected = await this.connectColab(gpuParam, { silentFallback: true });
+      if (connected) return;
+    }
+
+    const geminiParam = normalizeUrl(params.get("gemini") || localStorage.getItem(GEMINI_STORAGE_KEY) || "");
+    if (geminiParam) {
+      this.el.geminiUrlInput.value = geminiParam;
+      const connected = await this.connectGemini(geminiParam, { silentFallback: true });
+      if (connected) return;
+    }
+
+    // Probe same-origin /api/gemini/health (active when hosted on Cloud Run)
+    try {
+      const res = await fetch("./api/gemini/health", { signal: AbortSignal.timeout(2000) });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.ok && data?.configured) {
+          this.el.geminiUrlInput.value = window.location.origin;
+          const connected = await this.connectGemini(window.location.origin, { silentFallback: true });
+          if (connected) return;
+        }
+      }
+    } catch {
+      // Static GitHub Pages host — fall through to local engine
+    }
+
+    this.switchToLocal();
+  }
+
+  toggleEnginePopover(open) {
+    this.el.enginePopover.hidden = !open;
+    this.el.statusPill.setAttribute("aria-expanded", String(open));
+  }
+
+  setEngineOptionStatus(target, text, state = "") {
+    const el = target === "colab" ? this.el.colabConnectStatus : this.el.geminiConnectStatus;
+    if (!el) return;
+    el.textContent = text;
+    el.className = "engine-option__status" + (state ? ` is-${state}` : "");
+  }
+
+  setEngineModeUI() {
+    const m = this.engineMode;
+    this.el.optColab.classList.toggle("is-active", m === "colab");
+    this.el.optGemini.classList.toggle("is-active", m === "gemini");
+    this.el.optLocal.classList.toggle("is-active", m === "local");
+    this.el.badgeColab.hidden = m !== "colab";
+    this.el.badgeGemini.hidden = m !== "gemini";
+    this.el.badgeLocal.hidden = m !== "local";
+    this.el.btnColabDisconnect.hidden = m !== "colab";
+    this.el.btnGeminiDisconnect.hidden = m !== "gemini";
+
+    this.el.geminiConsentBox.hidden = m !== "gemini";
+    this.el.styleRow.hidden = m !== "gemini";
+    this.el.langSelectWrap.hidden = m === "gemini";
+
+    if (m === "colab") {
+      this.el.step1Meta.textContent = this.colabInfo?.drive_saved
+        ? "10–25s · Saved to Drive"
+        : "10–25s · Colab session";
+      this.el.footerPrivacyText.textContent =
+        "Runs on your private Google Colab GPU — voices stay in your Google Drive";
+      this.el.footerEngineText.textContent = `Powered by ${this.colabInfo?.engine || "Qwen3-TTS 1.7B"} · Open Source`;
+      this.el.saveVoiceDesc.textContent = this.colabInfo?.drive_saved
+        ? "Saved to your Google Drive (VoiceStudioVoices)."
+        : "Saved for the duration of this Colab session.";
+    } else if (m === "gemini") {
+      this.el.step1Meta.textContent = "10–30s + Consent";
+      this.el.footerPrivacyText.textContent =
+        "Powered via your Cloud Run backend — API key stays server-side";
+      this.el.footerEngineText.textContent = "Powered by Google Gemini 3.8 Flash TTS";
+      this.el.saveVoiceDesc.textContent = "Stored locally in your browser.";
+    } else {
+      this.el.step1Meta.textContent = "10–15s clean sample";
+      this.el.footerPrivacyText.textContent =
+        "Runs 100% in your browser — voice clips never leave your device";
+      this.el.footerEngineText.textContent = "Powered by Kyutai Pocket TTS · Open Source";
+      this.el.saveVoiceDesc.textContent = "Stored locally in your browser. Never uploaded.";
+    }
+  }
+
+  async connectColab(url, { silentFallback = false } = {}) {
+    const cleanUrl = normalizeUrl(url);
+    this.updateStatus("Connecting Colab GPU…", "loading");
+    this.setEngineOptionStatus("colab", "Checking tunnel…", "");
+
+    try {
+      const res = await fetch(`${cleanUrl}/health`, { signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data?.ok) throw new Error("Health check returned not ok");
+
+      this.colabUrl = cleanUrl;
+      this.colabInfo = data;
+      this.engineMode = "colab";
+      sessionStorage.setItem(COLAB_STORAGE_KEY, cleanUrl);
+      this.el.colabUrlInput.value = cleanUrl;
+      this.setEngineOptionStatus(
+        "colab",
+        `Connected (${data.gpu || "GPU"}${data.drive_saved ? " · Drive" : ""})`,
+        "ready"
+      );
+      this.el.engineBanner.hidden = true;
+      this.updateStatus("Colab GPU · Qwen3-TTS", "ready");
+      this.setEngineModeUI();
+      await this.loadColabVoices();
+      this.setBusyControls(false);
+      this.syncButtons();
+      this.toggleEnginePopover(false);
+      return true;
+    } catch (err) {
+      this.setEngineOptionStatus("colab", `Could not reach tunnel: ${err.message}`, "error");
+      if (!silentFallback) {
+        this.updateStatus(
+          this.isEngineReady() ? this.el.statusText.textContent : "Connection failed",
+          this.isEngineReady() ? "ready" : "error"
+        );
+      }
+      return false;
+    }
+  }
+
+  async connectGemini(baseUrl, { silentFallback = false } = {}) {
+    const cleanUrl = normalizeUrl(baseUrl || window.location.origin);
+    this.updateStatus("Connecting Gemini TTS…", "loading");
+    this.setEngineOptionStatus("gemini", "Checking server…", "");
+
+    try {
+      const res = await fetch(`${cleanUrl}/api/gemini/health`, {
+        signal: AbortSignal.timeout(6000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data?.ok || !data?.configured) {
+        throw new Error(data?.configured === false ? "GEMINI_API_KEY not configured on server" : "Server unavailable");
+      }
+
+      this.geminiUrl = cleanUrl;
+      this.geminiInfo = data;
+      this.engineMode = "gemini";
+      if (cleanUrl !== window.location.origin) {
+        localStorage.setItem(GEMINI_STORAGE_KEY, cleanUrl);
+      }
+      this.el.geminiUrlInput.value = cleanUrl;
+      this.setEngineOptionStatus("gemini", "Connected · ready", "ready");
+      this.el.engineBanner.hidden = true;
+      this.updateStatus("Gemini 3.8 Flash TTS", "ready");
+      this.setEngineModeUI();
+      await this.loadGeminiVoices();
+      this.syncGeminiReplicateButton();
+      this.setBusyControls(false);
+      this.syncButtons();
+      this.toggleEnginePopover(false);
+      return true;
+    } catch (err) {
+      this.setEngineOptionStatus("gemini", `Could not connect: ${err.message}`, "error");
+      if (!silentFallback) {
+        this.updateStatus(
+          this.isEngineReady() ? this.el.statusText.textContent : "Connection failed",
+          this.isEngineReady() ? "ready" : "error"
+        );
+      }
+      return false;
+    }
+  }
+
+  switchToLocal() {
+    this.engineMode = "local";
+    this.setEngineModeUI();
+    this.loadSavedVoices();
+    if (!this.workerInitialized) {
+      this.initWorker();
+    } else if (this.isWorkerReady) {
+      this.el.engineBanner.hidden = true;
+      this.updateStatus("Ready · 100% Local", "ready");
+      this.activeVoice = this.activeSavedVoiceId !== null ? "custom" : this.builtinVoices[0] || "alba";
+      this.renderVoiceList();
+      this.updateActiveVoiceChip();
+      this.setBusyControls(false);
+      this.syncButtons();
+    }
+  }
+
+  // ── Worker Lifecycle (Local Pocket TTS) ──
 
   initWorker() {
+    this.workerInitialized = true;
     this.updateStatus("Loading…", "loading");
+    this.setBanner(
+      "Loading local voice engine…",
+      "First visit downloads and caches the open-source INT8 model in your browser so future visits start quickly. Audio never leaves your device."
+    );
     this.syncButtons();
 
     if (IS_IOS && typeof MainThreadWorkerShim !== "undefined") {
@@ -356,6 +749,7 @@ class VoiceStudio {
     if (this.worker._flushPendingOutbound) this.worker._flushPendingOutbound();
     this.worker.onerror = (e) => {
       console.error("Worker error:", e);
+      if (this.engineMode !== "local") return;
       this.updateStatus("Engine Error", "error");
       this.setBanner(
         "Voice engine failed to load",
@@ -367,8 +761,13 @@ class VoiceStudio {
   }
 
   handleWorkerMessage(msg) {
+    if (this.engineMode !== "local" && msg.type !== "loaded" && msg.type !== "voices_loaded") {
+      return;
+    }
+
     switch (msg.type) {
       case "status":
+        if (this.engineMode !== "local") return;
         if (msg.state === "idle" && this.isWorkerReady && msg.status === "Ready") {
           this.updateStatus("Ready · 100% Local", "ready");
         } else if (msg.state === "idle" && msg.status.startsWith("Finished")) {
@@ -383,11 +782,13 @@ class VoiceStudio {
 
       case "voices_loaded":
         this.builtinVoices = msg.voices || [];
-        if (!this.customVoiceLoaded) {
-          this.activeVoice = msg.defaultVoice || this.builtinVoices[0] || "alba";
+        if (this.engineMode === "local") {
+          if (!this.customVoiceLoaded) {
+            this.activeVoice = msg.defaultVoice || this.builtinVoices[0] || "alba";
+          }
+          this.renderVoiceList();
+          this.updateActiveVoiceChip();
         }
-        this.renderVoiceList();
-        this.updateActiveVoiceChip();
         break;
 
       case "bundle_loaded":
@@ -398,10 +799,12 @@ class VoiceStudio {
 
       case "loaded":
         this.isWorkerReady = true;
-        this.el.engineBanner.hidden = true;
-        this.updateStatus("Ready · 100% Local", "ready");
-        this.setBusyControls(false);
-        this.syncButtons();
+        if (this.engineMode === "local") {
+          this.el.engineBanner.hidden = true;
+          this.updateStatus("Ready · 100% Local", "ready");
+          this.setBusyControls(false);
+          this.syncButtons();
+        }
         break;
 
       case "voice_encoded":
@@ -459,7 +862,7 @@ class VoiceStudio {
     }
   }
 
-  // ── Audio Context & Streaming Player ──
+  // ── Audio Context & Shared WAV Encoding ──
 
   async ensureAudioContext() {
     if (!this.audioContext) {
@@ -501,17 +904,55 @@ class VoiceStudio {
     }
   }
 
+  async encodeBlobTo24kWav(blob, maxSeconds) {
+    await this.ensureAudioContext();
+    const arrayBuffer = await blob.arrayBuffer();
+    const audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer.slice(0));
+
+    const targetFrames = Math.max(1, Math.ceil(audioBuffer.duration * SAMPLE_RATE));
+    let pcmMono;
+    if (audioBuffer.sampleRate !== SAMPLE_RATE || audioBuffer.numberOfChannels > 1) {
+      const offline = new OfflineAudioContext(1, targetFrames, SAMPLE_RATE);
+      const src = offline.createBufferSource();
+      src.buffer = audioBuffer;
+      src.connect(offline.destination);
+      src.start();
+      const rendered = await offline.startRendering();
+      pcmMono = rendered.getChannelData(0);
+    } else {
+      pcmMono = audioBuffer.getChannelData(0);
+    }
+
+    const originalDuration = pcmMono.length / SAMPLE_RATE;
+    const maxSamples = Math.floor(SAMPLE_RATE * maxSeconds);
+    const clipped =
+      pcmMono.length > maxSamples ? pcmMono.slice(0, maxSamples) : new Float32Array(pcmMono);
+    const wavBuffer = this.float32ToWav(clipped, SAMPLE_RATE);
+    const wavBlob = new Blob([wavBuffer], { type: "audio/wav" });
+
+    return {
+      wavBlob,
+      pcm: clipped,
+      duration: clipped.length / SAMPLE_RATE,
+      originalDuration,
+    };
+  }
+
   // ── Microphone Recording ──
 
-  async startRecording() {
-    if (!this.isWorkerReady || this.isGenerating || this.isEncoding) return;
+  async startRecording(target = "reference") {
+    if (!this.isEngineReady() || this.isGenerating || this.isEncoding) return;
+
+    this.recordingTarget = target;
+    this.recordingMaxSeconds = target === "consent" ? CONSENT_MAX_SECONDS : this.getMaxCloneSeconds();
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
         },
       });
       this.micStream = stream;
@@ -543,19 +984,23 @@ class VoiceStudio {
           this.setCloneStatus("Recording was empty — please try again.", "error");
           return;
         }
-        await this.processVoiceClip(blob, "recorded clip");
+        if (this.recordingTarget === "consent") {
+          await this.processGeminiConsentClip(blob, "recorded consent");
+        } else {
+          await this.processVoiceClip(blob, "recorded clip");
+        }
       };
 
       this.el.inputControls.hidden = true;
       this.el.recordingPanel.hidden = false;
-      this.el.recTimer.textContent = `00:00 / ${formatTimecode(MAX_CLONE_SECONDS)}`;
+      this.el.recTimer.textContent = `00:00 / ${formatTimecode(this.recordingMaxSeconds)}`;
       this.startMicMeter(stream);
       this.mediaRecorder.start(100);
 
       this.recordingTimer = setInterval(() => {
         this.recordingSeconds += 1;
-        this.el.recTimer.textContent = `${formatTimecode(this.recordingSeconds)} / ${formatTimecode(MAX_CLONE_SECONDS)}`;
-        if (this.recordingSeconds >= MAX_CLONE_SECONDS) {
+        this.el.recTimer.textContent = `${formatTimecode(this.recordingSeconds)} / ${formatTimecode(this.recordingMaxSeconds)}`;
+        if (this.recordingSeconds >= this.recordingMaxSeconds) {
           this.stopRecording();
         }
       }, 1000);
@@ -625,7 +1070,7 @@ class VoiceStudio {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (!this.isWorkerReady) {
+    if (!this.isEngineReady()) {
       this.setCloneStatus("Voice engine is still loading — please wait.", "");
       return;
     }
@@ -639,32 +1084,13 @@ class VoiceStudio {
     this.el.btnOpenSave.hidden = true;
 
     try {
-      await this.ensureAudioContext();
-      this.setCloneStatus(`Decoding ${label}…`, "");
-      const arrayBuffer = await blob.arrayBuffer();
-      const audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer.slice(0));
+      const maxSec = this.getMaxCloneSeconds();
+      this.setCloneStatus(`Preparing ${label}…`, "");
+      const { wavBlob, pcm, duration, originalDuration } = await this.encodeBlobTo24kWav(blob, maxSec);
+      this.lastClonedDuration = duration;
 
-      const targetFrames = Math.max(1, Math.ceil(audioBuffer.duration * SAMPLE_RATE));
-      let pcmMono;
-      if (audioBuffer.sampleRate !== SAMPLE_RATE || audioBuffer.numberOfChannels > 1) {
-        const offline = new OfflineAudioContext(1, targetFrames, SAMPLE_RATE);
-        const src = offline.createBufferSource();
-        src.buffer = audioBuffer;
-        src.connect(offline.destination);
-        src.start();
-        const rendered = await offline.startRendering();
-        pcmMono = rendered.getChannelData(0);
-      } else {
-        pcmMono = audioBuffer.getChannelData(0);
-      }
-
-      const maxSamples = SAMPLE_RATE * MAX_CLONE_SECONDS;
-      const originalDuration = pcmMono.length / SAMPLE_RATE;
-      const clipped = pcmMono.length > maxSamples ? pcmMono.slice(0, maxSamples) : new Float32Array(pcmMono);
-      this.lastClonedDuration = clipped.length / SAMPLE_RATE;
-
-      if (originalDuration > MAX_CLONE_SECONDS + 0.25) {
-        this.el.cloneNote.textContent = `Clip was ${originalDuration.toFixed(1)}s — trimmed to the first ${MAX_CLONE_SECONDS}s for clean local cloning.`;
+      if (originalDuration > maxSec + 0.25) {
+        this.el.cloneNote.textContent = `Clip was ${originalDuration.toFixed(1)}s — trimmed to the first ${maxSec}s.`;
         this.el.cloneNote.hidden = false;
       } else if (originalDuration < 3) {
         this.el.cloneNote.textContent = `Short clip (${originalDuration.toFixed(1)}s) — 10–15 seconds of clear speech gives the best likeness.`;
@@ -672,16 +1098,40 @@ class VoiceStudio {
       }
 
       if (this.refAudioUrl) URL.revokeObjectURL(this.refAudioUrl);
-      this.refAudioUrl = URL.createObjectURL(blob);
+      this.refAudioUrl = URL.createObjectURL(wavBlob);
       this.el.refAudio.src = this.refAudioUrl;
       this.el.previewBarLabel.textContent = label === "recorded clip" ? "Recorded sample preview" : label;
-      this.el.previewBarDuration.textContent = formatTimecode(this.lastClonedDuration);
+      this.el.previewBarDuration.textContent = formatTimecode(duration);
 
-      this.lastClonedPCM = new Float32Array(clipped);
+      if (this.engineMode === "colab") {
+        this.pendingColabWavBlob = wavBlob;
+        this.isEncoding = false;
+        this.setCloneStatus("Sample ready — name it to clone on Colab GPU", "ready");
+        this.el.btnOpenSave.hidden = false;
+        this.setBusyControls(false);
+        this.syncButtons();
+        this.openSaveModal();
+        return;
+      }
+
+      if (this.engineMode === "gemini") {
+        this.geminiRefWavBlob = wavBlob;
+        this.geminiRefDuration = duration;
+        this.isEncoding = false;
+        this.el.geminiRefStatus.textContent = `Ready (${duration.toFixed(1)}s · 24 kHz WAV)`;
+        this.el.geminiRefStatus.className = "consent-step__status is-ready";
+        this.setCloneStatus("Reference clip ready — now record or upload the consent phrase below.", "ready");
+        this.syncGeminiReplicateButton();
+        this.setBusyControls(false);
+        this.syncButtons();
+        return;
+      }
+
+      // Local Pocket TTS worker
+      this.lastClonedPCM = new Float32Array(pcm);
       this.isLoadingSavedVoice = false;
-
       this.setCloneStatus("Extracting voice embedding…", "");
-      this.worker.postMessage({ type: "encode_voice", data: { audio: clipped } }, [clipped.buffer]);
+      this.worker.postMessage({ type: "encode_voice", data: { audio: pcm } }, [pcm.buffer]);
     } catch (err) {
       this.isEncoding = false;
       this.setCloneStatus(`Could not read audio clip: ${err.message}`, "error");
@@ -690,7 +1140,212 @@ class VoiceStudio {
     }
   }
 
-  // ── IndexedDB Saved Voices ──
+  async processGeminiConsentClip(blob, label) {
+    this.isEncoding = true;
+    this.setBusyControls(true);
+    try {
+      this.el.geminiConsentStatus.textContent = "Converting…";
+      this.el.geminiConsentStatus.className = "consent-step__status";
+      const { wavBlob, duration } = await this.encodeBlobTo24kWav(blob, CONSENT_MAX_SECONDS);
+      this.geminiConsentWavBlob = wavBlob;
+      this.geminiConsentDuration = duration;
+      this.el.geminiConsentStatus.textContent = `Ready (${duration.toFixed(1)}s)`;
+      this.el.geminiConsentStatus.className = "consent-step__status is-ready";
+      this.setCloneStatus("Both clips ready — name the voice and click Create Replicated Voice.", "ready");
+    } catch (err) {
+      this.el.geminiConsentStatus.textContent = `Error: ${err.message}`;
+      this.el.geminiConsentStatus.className = "consent-step__status is-error";
+      this.setCloneStatus(`Could not read ${label}: ${err.message}`, "error");
+    } finally {
+      this.isEncoding = false;
+      this.syncGeminiReplicateButton();
+      this.setBusyControls(false);
+      this.syncButtons();
+    }
+  }
+
+  syncGeminiReplicateButton() {
+    this.el.btnGeminiReplicate.disabled =
+      !(this.geminiRefWavBlob && this.geminiConsentWavBlob) ||
+      this.isEncoding ||
+      this.isGenerating;
+  }
+
+  // ── Colab GPU Voices API ──
+
+  async loadColabVoices() {
+    if (!this.colabUrl) return;
+    try {
+      const res = await fetch(`${this.colabUrl}/voices`, { signal: AbortSignal.timeout(10000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      this.colabVoices = Array.isArray(data.voices) ? data.voices : [];
+      if (this.colabVoices.length > 0 && !this.colabVoices.some((v) => v.id === this.activeVoice)) {
+        this.activeVoice = this.colabVoices[0].id;
+      } else if (this.colabVoices.length === 0) {
+        this.activeVoice = "";
+      }
+      this.renderVoiceList();
+      this.updateActiveVoiceChip();
+      this.syncButtons();
+    } catch (err) {
+      this.setCloneStatus(`Could not load Colab voices: ${err.message}`, "error");
+    }
+  }
+
+  async uploadColabVoice(name) {
+    if (!this.pendingColabWavBlob || !this.colabUrl) return;
+    this.isEncoding = true;
+    this.setBusyControls(true);
+    this.setCloneStatus("Uploading, transcribing & cloning on Colab GPU…", "");
+
+    try {
+      const form = new FormData();
+      form.append("audio", this.pendingColabWavBlob, "reference.wav");
+      form.append("name", name);
+      form.append("transcript", "");
+
+      const res = await fetch(`${this.colabUrl}/voices`, {
+        method: "POST",
+        body: form,
+        signal: AbortSignal.timeout(120000),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+
+      this.pendingColabWavBlob = null;
+      this.el.btnOpenSave.hidden = true;
+      const newVoice = data.voice;
+      if (newVoice?.id) {
+        this.activeVoice = newVoice.id;
+      }
+      this.setCloneStatus(
+        `Cloned "${newVoice?.name || name}" on Colab GPU${this.colabInfo?.drive_saved ? " & saved to Drive" : ""}!`,
+        "ready"
+      );
+      await this.loadColabVoices();
+    } catch (err) {
+      this.setCloneStatus(`Colab cloning failed: ${err.message}`, "error");
+    } finally {
+      this.isEncoding = false;
+      this.setBusyControls(false);
+      this.syncButtons();
+    }
+  }
+
+  async deleteColabVoice(id) {
+    if (!this.colabUrl) return;
+    try {
+      const res = await fetch(`${this.colabUrl}/voices/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (this.activeVoice === id) this.activeVoice = "";
+      await this.loadColabVoices();
+    } catch (err) {
+      this.setCloneStatus(`Could not delete voice: ${err.message}`, "error");
+    }
+  }
+
+  // ── Gemini 3.8 Flash TTS Voices API ──
+
+  async loadGeminiVoices() {
+    if (!this.geminiUrl) return;
+    try {
+      const res = await fetch(`${this.geminiUrl}/api/gemini/voices`, {
+        signal: AbortSignal.timeout(15000),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+      this.geminiReplicatedVoices = Array.isArray(data.replicated) ? data.replicated : [];
+      this.geminiPrebuiltVoices = Array.isArray(data.prebuilt) ? data.prebuilt : [];
+
+      const all = [...this.geminiReplicatedVoices, ...this.geminiPrebuiltVoices];
+      if (!all.some((v) => v.id === this.activeVoice)) {
+        this.activeVoice = all[0]?.id || "Kore";
+      }
+      this.renderVoiceList();
+      this.updateActiveVoiceChip();
+      this.syncButtons();
+    } catch (err) {
+      this.setCloneStatus(`Could not load Gemini voices: ${err.message}`, "error");
+    }
+  }
+
+  async createGeminiReplicatedVoice() {
+    if (!this.geminiUrl || !this.geminiRefWavBlob || !this.geminiConsentWavBlob) return;
+    const displayName = this.el.geminiVoiceName.value.trim() || "Replicated Voice";
+    this.isEncoding = true;
+    this.setBusyControls(true);
+    this.syncGeminiReplicateButton();
+    this.setCloneStatus("Verifying consent & replicating voice… (~10s)", "");
+
+    try {
+      const [sourceAudioBase64, consentAudioBase64] = await Promise.all([
+        blobToBase64(this.geminiRefWavBlob),
+        blobToBase64(this.geminiConsentWavBlob),
+      ]);
+
+      const res = await fetch(`${this.geminiUrl}/api/gemini/voices`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          displayName,
+          sourceAudioBase64,
+          sourceMimeType: "audio/wav",
+          consentAudioBase64,
+          consentMimeType: "audio/wav",
+        }),
+        signal: AbortSignal.timeout(90000),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Voice replication failed (HTTP ${res.status})`);
+      }
+
+      const newVoice = data.voice;
+      if (newVoice?.id) {
+        this.activeVoice = newVoice.id;
+      }
+      this.geminiRefWavBlob = null;
+      this.geminiConsentWavBlob = null;
+      this.el.geminiVoiceName.value = "";
+      this.el.geminiRefStatus.textContent = "Record or upload above";
+      this.el.geminiRefStatus.className = "consent-step__status";
+      this.el.geminiConsentStatus.textContent = "Not recorded";
+      this.el.geminiConsentStatus.className = "consent-step__status";
+      this.setCloneStatus(`Created replicated voice "${newVoice?.display_name || displayName}"!`, "ready");
+      await this.loadGeminiVoices();
+    } catch (err) {
+      this.setCloneStatus(`Replication failed: ${err.message}`, "error");
+    } finally {
+      this.isEncoding = false;
+      this.syncGeminiReplicateButton();
+      this.setBusyControls(false);
+      this.syncButtons();
+    }
+  }
+
+  async deleteGeminiVoice(id) {
+    if (!this.geminiUrl) return;
+    try {
+      const res = await fetch(`${this.geminiUrl}/api/gemini/voices/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        signal: AbortSignal.timeout(15000),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      if (this.activeVoice === id) this.activeVoice = "";
+      await this.loadGeminiVoices();
+    } catch (err) {
+      this.setCloneStatus(`Could not delete Gemini voice: ${err.message}`, "error");
+    }
+  }
+
+  // ── IndexedDB Saved Voices (Local Pocket TTS) ──
 
   openDB() {
     return new Promise((resolve, reject) => {
@@ -744,7 +1399,7 @@ class VoiceStudio {
       this.activeCustomLabel = "Cloned Voice";
       this.customVoiceLoaded = false;
       this.activeVoice = this.builtinVoices[0] || "alba";
-      if (this.isWorkerReady) {
+      if (this.isWorkerReady && this.worker) {
         this.worker.postMessage({ type: "set_voice", data: { voiceName: this.activeVoice } });
       }
       this.updateActiveVoiceChip();
@@ -760,17 +1415,98 @@ class VoiceStudio {
       req.onsuccess = () => {
         this.savedVoices = (req.result || []).reverse();
         db.close();
-        this.renderVoiceList();
+        if (this.engineMode === "local") this.renderVoiceList();
       };
     } catch {
       this.savedVoices = [];
-      this.renderVoiceList();
+      if (this.engineMode === "local") this.renderVoiceList();
     }
   }
+
+  // ── Voice Library Rendering ──
 
   renderVoiceList() {
     const list = this.el.voiceList;
     list.innerHTML = "";
+
+    if (this.engineMode === "colab") {
+      const count = this.colabVoices.length;
+      this.el.voicesCount.textContent = `${count} ${count === 1 ? "voice" : "voices"}`;
+      if (count === 0) {
+        const empty = document.createElement("div");
+        empty.className = "voice-list__empty";
+        empty.textContent = "Record or upload a voice clip above to clone it on Colab GPU.";
+        list.appendChild(empty);
+        return;
+      }
+      for (const v of this.colabVoices) {
+        const row = this.createVoiceRow({
+          icon: ICON_CUSTOM,
+          name: v.name || "Saved Voice",
+          meta: `Qwen3-TTS · ${v.duration || 0}s sample${this.colabInfo?.drive_saved ? " · Drive" : ""}`,
+          isActive: this.activeVoice === v.id,
+          onSelect: () => {
+            if (this.isGenerating || this.isEncoding) return;
+            this.activeVoice = v.id;
+            this.renderVoiceList();
+            this.updateActiveVoiceChip();
+            this.syncButtons();
+          },
+          onDelete: () => this.deleteColabVoice(v.id),
+        });
+        list.appendChild(row);
+      }
+      return;
+    }
+
+    if (this.engineMode === "gemini") {
+      const total = this.geminiReplicatedVoices.length + this.geminiPrebuiltVoices.length;
+      this.el.voicesCount.textContent = `${total} ${total === 1 ? "voice" : "voices"}`;
+      if (total === 0) {
+        const empty = document.createElement("div");
+        empty.className = "voice-list__empty";
+        empty.textContent = "No Gemini voices returned yet.";
+        list.appendChild(empty);
+        return;
+      }
+      for (const v of this.geminiReplicatedVoices) {
+        const row = this.createVoiceRow({
+          icon: ICON_CUSTOM,
+          name: v.display_name || v.id,
+          meta: "Replicated · Gemini 3.8",
+          isActive: this.activeVoice === v.id,
+          onSelect: () => {
+            if (this.isGenerating || this.isEncoding) return;
+            this.activeVoice = v.id;
+            this.renderVoiceList();
+            this.updateActiveVoiceChip();
+            this.syncButtons();
+          },
+          onDelete: () => this.deleteGeminiVoice(v.id),
+        });
+        list.appendChild(row);
+      }
+      for (const v of this.geminiPrebuiltVoices) {
+        const desc = v.accent || v.language_code || v.persona || "Studio";
+        const row = this.createVoiceRow({
+          icon: ICON_BUILTIN,
+          name: v.display_name || v.id,
+          meta: `Prebuilt · ${desc}`,
+          isActive: this.activeVoice === v.id,
+          onSelect: () => {
+            if (this.isGenerating || this.isEncoding) return;
+            this.activeVoice = v.id;
+            this.renderVoiceList();
+            this.updateActiveVoiceChip();
+            this.syncButtons();
+          },
+        });
+        list.appendChild(row);
+      }
+      return;
+    }
+
+    // Local Pocket TTS list
     const total = this.savedVoices.length + this.builtinVoices.length;
     this.el.voicesCount.textContent = `${total} ${total === 1 ? "voice" : "voices"}`;
 
@@ -782,7 +1518,6 @@ class VoiceStudio {
       return;
     }
 
-    // 1. Unsaved active clone row (if user clicked Cancel on save modal)
     if (this.customVoiceLoaded && this.activeSavedVoiceId === null) {
       const row = this.createVoiceRow({
         icon: ICON_CUSTOM,
@@ -800,7 +1535,6 @@ class VoiceStudio {
       list.appendChild(row);
     }
 
-    // 2. Saved custom voices from IndexedDB
     for (const v of this.savedVoices) {
       const isActive = this.activeVoice === "custom" && this.activeSavedVoiceId === v.id;
       const row = this.createVoiceRow({
@@ -814,7 +1548,6 @@ class VoiceStudio {
       list.appendChild(row);
     }
 
-    // 3. Built-in Pocket TTS voices
     for (const id of this.builtinVoices) {
       const persona = VOICE_PERSONAS[id];
       const displayName = persona
@@ -896,6 +1629,19 @@ class VoiceStudio {
   }
 
   updateActiveVoiceChip() {
+    if (this.engineMode === "colab") {
+      const found = this.colabVoices.find((v) => v.id === this.activeVoice);
+      this.el.activeVoiceLabel.textContent = found ? found.name : "None — clone a voice";
+      return;
+    }
+    if (this.engineMode === "gemini") {
+      const all = [...this.geminiReplicatedVoices, ...this.geminiPrebuiltVoices];
+      const found = all.find((v) => v.id === this.activeVoice);
+      this.el.activeVoiceLabel.textContent = found
+        ? found.display_name || found.id
+        : this.activeVoice || "None";
+      return;
+    }
     if (this.activeVoice === "custom") {
       this.el.activeVoiceLabel.textContent = this.activeCustomLabel;
     } else {
@@ -919,19 +1665,20 @@ class VoiceStudio {
 
   async confirmSaveVoice() {
     const name = this.el.saveInput.value.trim() || "My Cloned Voice";
-    await this.saveVoice(name);
     this.closeSaveModal();
+    if (this.engineMode === "colab") {
+      await this.uploadColabVoice(name);
+    } else {
+      await this.saveVoice(name);
+    }
   }
 
   // ── Generation & Output Deck ──
 
   async generate() {
-    if (!this.isWorkerReady || this.isGenerating || this.isEncoding) return;
+    if (!this.isEngineReady() || this.isGenerating || this.isEncoding) return;
     const text = this.el.textInput.value.trim();
     if (!text) return;
-
-    await this.ensureAudioContext();
-    if (this.player?.initPromise) await this.player.initPromise;
 
     this.el.outputAudio.pause();
     this.isGenerating = true;
@@ -951,27 +1698,136 @@ class VoiceStudio {
     this.el.deckStatusIcon.classList.remove("is-ready");
     this.el.playerTime.textContent = "00:00 / 00:00";
     this.el.scrubberFill.style.width = "0%";
-    this.el.waveformBars.hidden = true;
-    this.el.waveformCanvas.hidden = false;
-    this.el.outputNote.textContent = "Generating audio locally in your browser…";
-
-    this.player.reset();
     this.el.btnGenerate.disabled = true;
     this.el.generateLabel.textContent = "Generating…";
     this.el.btnStop.hidden = false;
-    this.el.btnRecord.disabled = true;
-    this.el.dropzone.classList.add("is-disabled");
-    this.el.voiceList.classList.add("is-disabled");
+    this.setBusyControls(true);
 
+    if (this.engineMode === "colab") {
+      this.el.outputNote.textContent = "Generating studio voice-over on Colab GPU…";
+      await this.generateViaColab(text);
+      return;
+    }
+
+    if (this.engineMode === "gemini") {
+      this.el.outputNote.textContent = "Generating voice-over with Gemini 3.8 Flash TTS…";
+      await this.generateViaGemini(text);
+      return;
+    }
+
+    // Local Pocket TTS streaming generation
+    await this.ensureAudioContext();
+    if (this.player?.initPromise) await this.player.initPromise;
+    this.el.waveformBars.hidden = true;
+    this.el.waveformCanvas.hidden = false;
+    this.el.outputNote.textContent = "Generating audio locally in your browser…";
+    this.player.reset();
     this.worker.postMessage({ type: "generate", data: { text, voice: this.activeVoice } });
+  }
+
+  async generateViaColab(text) {
+    this.activeAbortController = new AbortController();
+    try {
+      const res = await fetch(`${this.colabUrl}/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text,
+          voice_id: this.activeVoice,
+          language: this.el.langSelect.value,
+        }),
+        signal: this.activeAbortController.signal,
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || errData.error || `HTTP ${res.status}`);
+      }
+      const wavBlob = await res.blob();
+      await this.loadGeneratedWavBlob(wavBlob, this.colabInfo?.engine || "Colab GPU");
+    } catch (err) {
+      if (err.name === "AbortError") {
+        this.el.outputNote.textContent = "Generation stopped.";
+      } else {
+        this.el.outputNote.textContent = `Colab generation error: ${err.message}`;
+      }
+    } finally {
+      this.activeAbortController = null;
+      this.isGenerating = false;
+      this.setBusyControls(false);
+      this.syncButtons();
+    }
+  }
+
+  async generateViaGemini(text) {
+    this.activeAbortController = new AbortController();
+    try {
+      const style = this.el.styleInput.value.trim();
+      const res = await fetch(`${this.geminiUrl}/api/gemini/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text,
+          voice: this.activeVoice,
+          style,
+        }),
+        signal: this.activeAbortController.signal,
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `HTTP ${res.status}`);
+      }
+      const wavBlob = await res.blob();
+      await this.loadGeneratedWavBlob(wavBlob, "Gemini 3.8 Flash TTS");
+    } catch (err) {
+      if (err.name === "AbortError") {
+        this.el.outputNote.textContent = "Generation stopped.";
+      } else {
+        this.el.outputNote.textContent = `Gemini generation error: ${err.message}`;
+      }
+    } finally {
+      this.activeAbortController = null;
+      this.isGenerating = false;
+      this.setBusyControls(false);
+      this.syncButtons();
+    }
+  }
+
+  async loadGeneratedWavBlob(wavBlob, notePrefix) {
+    await this.ensureAudioContext();
+    const arrayBuffer = await wavBlob.arrayBuffer();
+    const audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer.slice(0));
+    const samples = audioBuffer.getChannelData(0);
+    const peaks = this.computePeaks(samples, WAVE_BAR_COUNT);
+    this.buildWaveformBars(peaks);
+
+    this.lastAudioDuration = audioBuffer.duration;
+    if (this.lastAudioUrl) URL.revokeObjectURL(this.lastAudioUrl);
+    this.lastAudioUrl = URL.createObjectURL(wavBlob);
+
+    this.el.waveformCanvas.hidden = true;
+    this.el.waveformBars.hidden = false;
+    this.el.outputAudio.src = this.lastAudioUrl;
+    this.el.btnPlayOutput.disabled = false;
+    this.el.btnDownload.disabled = false;
+    this.el.deckStatusIcon.classList.add("is-ready");
+    this.el.playerTime.textContent = `00:00 / ${formatTimecode(this.lastAudioDuration)}`;
+    this.el.scrubberFill.style.width = "0%";
+    const elapsedSec = ((performance.now() - this.generationStartTime) / 1000).toFixed(1);
+    this.el.outputNote.textContent = `Ready · ${notePrefix} (${this.lastAudioDuration.toFixed(1)}s audio in ${elapsedSec}s)`;
   }
 
   stop() {
     this.isGenerating = false;
     clearTimeout(this.finalizeTimer);
-    this.worker.postMessage({ type: "stop" });
-    this.player?.reset();
-    this.buildDownloadBlob();
+    if (this.activeAbortController) {
+      this.activeAbortController.abort();
+      this.activeAbortController = null;
+    }
+    if (this.engineMode === "local" && this.worker) {
+      this.worker.postMessage({ type: "stop" });
+      this.player?.reset();
+      this.buildDownloadBlob();
+    }
     this.el.waveformCanvas.hidden = true;
     this.el.waveformBars.hidden = false;
     this.setBusyControls(false);
@@ -1074,11 +1930,13 @@ class VoiceStudio {
   }
 
   updateOutputProgress(forcedRatio = null) {
-    const duration = Number.isFinite(this.el.outputAudio.duration) && this.el.outputAudio.duration > 0
-      ? this.el.outputAudio.duration
-      : this.lastAudioDuration;
+    const duration =
+      Number.isFinite(this.el.outputAudio.duration) && this.el.outputAudio.duration > 0
+        ? this.el.outputAudio.duration
+        : this.lastAudioDuration;
     const current = forcedRatio !== null ? forcedRatio * duration : this.el.outputAudio.currentTime;
-    const ratio = forcedRatio !== null ? forcedRatio : duration > 0 ? Math.min(1, current / duration) : 0;
+    const ratio =
+      forcedRatio !== null ? forcedRatio : duration > 0 ? Math.min(1, current / duration) : 0;
 
     this.el.scrubberFill.style.width = `${(ratio * 100).toFixed(1)}%`;
     this.el.scrubber.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
@@ -1095,7 +1953,7 @@ class VoiceStudio {
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     const a = document.createElement("a");
     a.href = this.lastAudioUrl;
-    a.download = `charity-voiceover-${stamp}.wav`;
+    a.download = `charity-voiceover-${this.engineMode}-${stamp}.wav`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1138,11 +1996,13 @@ class VoiceStudio {
   }
 
   setBusyControls(busy) {
-    const disabled = busy || !this.isWorkerReady;
+    const disabled = busy || !this.isEngineReady();
     this.el.btnRecord.disabled = disabled;
-    this.el.langSelect.disabled = disabled;
+    this.el.btnRecordConsent.disabled = disabled;
+    this.el.langSelect.disabled = disabled || this.engineMode === "gemini";
     this.el.dropzone.classList.toggle("is-disabled", disabled);
     this.el.voiceList.classList.toggle("is-disabled", disabled);
+    this.syncGeminiReplicateButton();
     if (!busy && !this.isGenerating) {
       this.el.btnStop.hidden = true;
       this.el.generateLabel.textContent = "Generate Voice-Over";
@@ -1151,8 +2011,13 @@ class VoiceStudio {
 
   syncButtons() {
     const hasScript = this.el.textInput.value.trim().length > 0;
+    const hasVoice = Boolean(this.activeVoice);
     this.el.btnGenerate.disabled =
-      !this.isWorkerReady || this.isGenerating || this.isEncoding || !hasScript;
+      !this.isEngineReady() ||
+      this.isGenerating ||
+      this.isEncoding ||
+      !hasScript ||
+      !hasVoice;
   }
 
   updateStatus(text, state) {
